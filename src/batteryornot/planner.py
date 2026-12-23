@@ -31,6 +31,10 @@ from batteryornot.steps import Ahead, CarStay, Moves, add_steps, month_flows, mo
 from batteryornot.tariff import NetBilling, NetMetering, Scaled, Tariff, Zone
 
 WINDOW = timedelta(hours=36)
+NODES = 2000
+"""The most branches a solve may look at. In trials on made-up homes no solve needed more than 60.
+It is not a limit in seconds, so that a busy computer decides the same as an idle one.
+"""
 MONTH_CLEAR = 0.05
 """The daily plan stays further from a limit, so that the hourly one has room for rounding."""
 
@@ -301,16 +305,18 @@ class _Day:
 class Planner:
     """A controller for `simulate`. It sees only the view and its own forecast."""
 
-    def __init__(self, setting: Setting, forecast: Forecast, *, seconds: float = 20.0) -> None:
+    def __init__(self, setting: Setting, forecast: Forecast, *, nodes: int = NODES) -> None:
         self.setting = setting
         self.forecast = forecast
-        self.seconds = seconds
+        self.nodes = nodes
         self.period: PeriodPlan | None = None
         self.next: NextPlan | None = None
         self.failures = 0
         """Steps for which the solver found no plan. A simple rule stood in."""
         self.released = 0
         """Steps for which the month's plan could not be kept, so they were planned without it."""
+        self.unfinished = 0
+        """Solves that stopped at the limit."""
         self._month: date | None = None
         self._steps: list[Step] = []
         self._meter = _Meter(setting.tariff)
@@ -419,7 +425,7 @@ class Planner:
             clear=MONTH_CLEAR,
         )
         try:
-            found = built.problem.solve(seconds=self.seconds)
+            found = built.problem.solve(nodes=self.nodes)
         except NoPlan:
             return None
         named = built.months[0].choices
@@ -430,8 +436,9 @@ class Planner:
             {name: found[on] > 0.5 for name, on in named},
         )
         self.period = plan
+        self.unfinished += not found.complete
         built.problem.without_switches(found)
-        priced = built.problem.solve(seconds=self.seconds)
+        priced = built.problem.solve(nodes=self.nodes)
         return _Day(
             plan,
             view.now,
@@ -462,8 +469,9 @@ class Planner:
         if day and keep:
             for name, on in built.months[0].choices:
                 built.problem.fix(on, float(day.plan.picked.get(name, False)))
-        found = built.problem.solve(seconds=self.seconds)
+        found = built.problem.solve(nodes=self.nodes)
         proof = Proof(found.cost, found.bound, found.complete)
+        self.unfinished += not found.complete
         self.next = NextPlan(proof, day.plan if day and keep else None)
         return _first_action(view, built.moves, found)
 

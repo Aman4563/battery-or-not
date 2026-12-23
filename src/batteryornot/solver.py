@@ -62,6 +62,8 @@ class Solution:
     """Whether the solver finished, so that the two agree to within its tolerance."""
     prices: list[float]
     """What one more unit on the right-hand side of each row would cost. Empty with switches."""
+    nodes: int
+    """How many branches the solver looked at."""
 
     def __getitem__(self, what: Lin) -> float:
         return what.const + sum(self.values[col] * weight for col, weight in what.terms.items())
@@ -133,8 +135,10 @@ class Problem:
                 self.low[col] = self.high[col] = round(found.values[col])
         self.whole = [False] * len(self.whole)
 
-    def solve(self, *, seconds: float = 60.0, gap: float = 1e-6) -> Solution:
-        """Gap is in rupees."""
+    def solve(self, *, nodes: int | None = None, gap: float = 1e-6) -> Solution:
+        """Gap is in rupees. Nodes limits the search. A limit in seconds would make the answer
+        depend on how fast, or how busy, the computer is.
+        """
         cost = total(self.costs)
         model = highspy.HighsLp()
         model.num_col_, model.num_row_ = len(self.low), len(self.rows)
@@ -157,7 +161,8 @@ class Problem:
             model.integrality_ = [kinds.kInteger if w else kinds.kContinuous for w in self.whole]
         solver = highspy.Highs()  # type: ignore[no-untyped-call]
         solver.silent()
-        solver.setOptionValue("time_limit", seconds)
+        if nodes is not None:
+            solver.setOptionValue("mip_max_nodes", nodes)
         solver.setOptionValue("mip_rel_gap", 0.0)
         solver.setOptionValue("mip_abs_gap", gap)
         solver.setOptionValue("threads", 1)
@@ -172,4 +177,7 @@ class Problem:
         proven = info.mip_dual_bound if any(self.whole) else (found if complete else -INF)
         solution = solver.getSolution()
         prices = [] if any(self.whole) else list(solution.row_dual)
-        return Solution(list(solution.col_value), found, min(proven, found), complete, prices)
+        searched = max(int(info.mip_node_count), 0)
+        return Solution(
+            list(solution.col_value), found, min(proven, found), complete, prices, searched
+        )

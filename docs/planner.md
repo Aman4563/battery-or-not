@@ -28,6 +28,8 @@ A claim is dropped if the solver stops early, or if the forecast ends before the
 
 - **A small distance from each limit.** One watt-hour over a limit can reprice the whole month, so plans
   stay 0.02 units below limits that do this, and the daily plan 0.05 units. The claims are about the problem with that distance in it.
+- **A limit on work, not on time.** A solve stops after a set number of branches. A limit in seconds would
+  make the plan depend on how busy the computer is.
 - **No buying and selling in the same step.** A meter only sees the difference. Under some rules the
   equations would show a gain from doing both, so a yes/no variable stops them.
 - **What is left at the end of the month.** Stored energy is worth the lowest price a unit can have.

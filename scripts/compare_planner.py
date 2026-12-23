@@ -21,8 +21,10 @@ from batteryornot.tariff import SCALE, load
 from batteryornot.weather import SUN_FROM
 
 BATTERY = Battery(5000, 2500)
-Result = tuple[int, int, int, int, int]
-"""Cost in paise, missed car energy, unserved use, steps out of the month's plan, with no plan."""
+Result = tuple[int, int, int, int, int, int]
+"""Cost in paise, missed car energy, unserved use, steps out of the month's plan, steps with
+no plan, and unfinished solves.
+"""
 
 
 def run_planner(job: tuple[str, Reading, float, HomeYear]) -> Result:
@@ -38,6 +40,7 @@ def run_planner(job: tuple[str, Reading, float, HomeYear]) -> Result:
         sum(run.unserved),
         planner.released,
         planner.failures,
+        planner.unfinished,
     )
 
 
@@ -73,9 +76,10 @@ def report(
     gain = sum(b - p for p, b in pairs) / len(pairs) / 100
     yield f"  {'THE PLANNER WINS' if gain > 0 else 'A SIMPLE RULE WINS'} by Rs {abs(gain):,.0f}"
     yield f"  the planner is cheaper in {ahead} of {len(pairs)} homes"
-    missed, dark, released, failures = (sum(r[i] for r in results) for i in range(1, 5))
+    missed, dark, released, failures, unfinished = (sum(r[i] for r in results) for i in range(1, 6))
     yield f"  missed car energy {missed} Wh, unserved use {dark} Wh"
     yield f"  steps out of the month's plan: {released}, with no plan: {failures}"
+    yield f"  solves that stopped early: {unfinished}"
 
 
 def main() -> None:

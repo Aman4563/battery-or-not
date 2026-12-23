@@ -256,3 +256,35 @@ def test_the_planner_keeps_its_own_bank_like_the_bill(
     closed = bill(read_meter(steps, here.tariff), here.home, here.tariff).bank
     assert closed != Bank()
     assert planner.bank == (closed if month == 6 else Bank())
+
+
+def test_a_solve_that_stops_early_makes_no_claim_and_its_bound_still_holds() -> None:
+    """This month takes a search. The first branch alone doesn't settle it."""
+    here = setting("kerala-lt1", "kerala-2025-net-metering")
+    home = days_of(2)
+
+    class First(Exception):
+        pass
+
+    def month(nodes: int) -> Planner:
+        planner = Planner(here, Known(home, 3000), nodes=nodes)
+
+        class Once:
+            def decide(self, view: View) -> Action:
+                planner.decide(view)
+                raise First
+
+        with contextlib.suppress(First):
+            simulate(home, BATTERY, 3000, Once())
+        return planner
+
+    done, stopped, again = month(2000).period, month(1), month(1)
+    assert done and stopped.period and again.period
+    assert done.claim is MONTH_PLAN
+    assert stopped.period.claim is None
+    assert stopped.unfinished
+    # The same limit gives the same plan, however busy the computer is.
+    assert stopped.period == again.period
+    best = done.proof.cost
+    assert stopped.period.proof.bound <= best + 1e-6 <= stopped.period.proof.cost + 2e-6
+    assert stopped.period.proof.gap > 0.01
