@@ -121,6 +121,11 @@
         "source": "merc-order-2025",
         "page": 729,
         "where": "Note $$ (Rs 215 in 2026-27) and note (o) (Rs 10 in urban divisions)"
+      },
+      {
+        "source": "merc-order-2026",
+        "page": 90,
+        "where": "Paragraph 28(2): the rest of the 2025 order is unchanged"
       }
     ]
   },
@@ -149,28 +154,52 @@
       "status": {
         "state": "in_force"
       },
-      "min_kw": null,
-      "max_kw": null,
-      "netting": {
-        "kind": "any_hour",
-        "cancel_order": [
-          "night",
-          "evening",
-          "solar"
-        ]
-      },
-      "year_end": {
-        "kind": "unknown",
+      "limits": {
+        "starts": "2019-12-30",
+        "min_kw": 1,
+        "max_kw": null,
+        "max_kw_single_phase": null,
+        "within_load": true,
+        "max_load_kw": null,
         "cite": [
           {
             "source": "merc-solar-2019",
+            "page": 6,
+            "where": "Regulations 6.1 and 6.2"
+          },
+          {
+            "source": "merc-solar-2019",
+            "page": 1,
+            "where": "Regulation 1.3"
+          }
+        ]
+      },
+      "netting": {
+        "kind": "any_hour"
+      },
+      "year_end": {
+        "kind": "paid",
+        "rate": "2.82",
+        "cite": [
+          {
+            "source": "merc-year-end-2026",
+            "page": 7,
+            "where": "Paragraph 13.4"
+          },
+          {
+            "source": "merc-year-end-2026",
+            "page": 11,
+            "where": "Applies from 1 April 2026"
+          },
+          {
+            "source": "merc-solar-2019",
             "page": 12,
-            "where": "Regulation 11.4(c): bought at the generic tariff for the year"
+            "where": "Regulation 11.4(c)"
           }
         ]
       },
       "notes": [
-        "The order does not say which hours left-over units cancel first. Bills here use the hours without a rebate first."
+        "The order does not say which hours left-over units cancel first."
       ],
       "cite": [
         {
@@ -189,19 +218,52 @@
           "where": "Paragraph 7.13.73: the solar-hours rebate also applies to homes with solar"
         }
       ],
-      "time_of_day": true
+      "time_of_day": true,
+      "grid_support": {
+        "units": "all_units_made",
+        "rates": [
+          {
+            "up_to": null,
+            "rate": "1.96"
+          }
+        ],
+        "above_kw": 10,
+        "size_of": "load",
+        "condition": "Rooftop solar in the state must first reach 5,000 MW. The company told the regulator on 20 February 2026 that it had reached 5,178.81 MW.",
+        "cite": [
+          {
+            "source": "merc-order-2026",
+            "page": 84,
+            "where": "Table 9, row O, FY 26-27, and paragraphs 21.12 to 21.14"
+          },
+          {
+            "source": "merc-order-2026",
+            "page": 83,
+            "where": "Paragraph 21.8"
+          }
+        ]
+      }
     }
   ],
   "missing": [
     {
-      "item": "Year-end payment for unused solar units in 2026-27",
-      "why": "Only a draft of the regulator's order for this year was found on its site.",
-      "could_change_answer": false,
+      "item": "Whether the grid support charge is being billed yet",
+      "about": "grid_support",
+      "why": "The order says that it starts once rooftop solar reaches 5,000 MW, and that this has been reported. No page was found that shows when billing began.",
+      "could_change_answer": true,
+      "above_load_kw": 10,
       "searched_on": "2026-12-23",
-      "cite": []
+      "cite": [
+        {
+          "source": "merc-order-2026",
+          "page": 84,
+          "where": "Paragraph 21.12"
+        }
+      ]
     },
     {
       "item": "Fuel adjustment charge",
+      "about": "other",
       "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
       "could_change_answer": false,
       "searched_on": "2026-12-23",

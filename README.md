@@ -16,6 +16,8 @@ uv run batteryornot tariffs
 
 It can't work out a bill or give advice yet.
 
+This is not financial advice.
+
 ## Licence
 
 [Apache-2.0](LICENSE). See also the [data terms](docs/DATA_TERMS.md).
