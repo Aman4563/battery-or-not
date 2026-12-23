@@ -565,3 +565,10 @@ def test_readings_need_an_amount_for_each_part() -> None:
     for change in ({"imported": (0,)}, {"exported": (0,)}):
         with pytest.raises(ValueError, match="each part of the day"):
             replace(good, **change)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(("peak_w", "kw"), [(3000, 3), (3001, 4), (4000, 4), (4001, 5)])
+def test_bihar_bills_each_started_kw_of_demand(peak_w: int, kw: int) -> None:
+    tariff = load("bihar-ds2")
+    result = bill(reading(tariff, {}, peak_w=peak_w), Home("single_phase", 4000), tariff)
+    assert result.total == kw * 8000
