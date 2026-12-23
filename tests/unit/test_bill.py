@@ -572,3 +572,38 @@ def test_bihar_bills_each_started_kw_of_demand(peak_w: int, kw: int) -> None:
     tariff = load("bihar-ds2")
     result = bill(reading(tariff, {}, peak_w=peak_w), Home("single_phase", 4000), tariff)
     assert result.total == kw * 8000
+
+
+def test_solar_output_can_be_zero_but_not_negative() -> None:
+    kerala = load("kerala-lt1")
+    dark = [replace(step, exported=0, generated=0) for step in steps(60)]
+    assert read_meter(dark, kerala).generated == 0
+    with pytest.raises(ValueError, match="every step, or for none"):
+        read_meter([replace(dark[0], generated=-1), *dark[1:]], kerala)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"minutes": 0}, "bad step"),
+        ({"imported": -1}, "bad step"),
+        ({"exported": -1}, "bad step"),
+        ({"minutes": 120}, "runs past midnight"),
+    ],
+)
+def test_bad_steps_are_refused(change: dict[str, int], message: str) -> None:
+    month = steps(60)
+    late = month[:23] + [replace(month[23], **change), *month[24:]]
+    with pytest.raises(ValueError, match=message):
+        read_meter(late, load("kerala-lt1"))
+
+
+def test_grid_support_lines_say_where_each_rate_starts() -> None:
+    kerala = load("kerala-lt1")
+    home = Home("three_phase", 15_000, 12_000, "kerala-2025-net-metering")
+    used = reading(kerala, {"18:00": 500}, {"08:00": 900}, generated=1000)
+    lines = [li for li in bill(used, home, kerala).lines if li.kind == "grid_support"]
+    assert [(li.label, li.quantity) for li in lines] == [
+        ("Grid support charge, units above 0", 300_000),
+        ("Grid support charge, units above 300", 200_000),
+    ]
