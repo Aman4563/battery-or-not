@@ -96,8 +96,8 @@ def compare_rules(
     made_up = [simulated_home(f"{i}", date(2026, 4, 1), sun, air) for i in range(homes)]
     home = example_home(tariff, scheme)
     typer.echo(
-        f"Sun and temperature: {CITIES[name]}, the year from {SUN_FROM:%B %Y}, the same for every "
-        "home."
+        f"Sun and temperature: NASA POWER, {CITIES[name]}, the year from {SUN_FROM:%B %Y}, "
+        "the same for every home."
     )
     show(compare(made_up, home, Battery(5000, 2500), tariff, round(wear * SCALE)))
 
@@ -107,21 +107,20 @@ def show(result: Comparison) -> None:
         typer.echo(f"SIMULATED: {' and '.join(result.simulated)}. Not a result about real homes.")
     for caveat in result.caveats:
         typer.echo(f"- {caveat}")
-    typer.echo("Average rupees a year: bills plus battery wear, without the battery's price.")
+    typer.echo(
+        "Average rupees a year: bills, battery wear and missed car energy, without the battery's "
+        "price."
+    )
     for reading in result.readings:
         typer.echo(f"\n{reading.home.scheme}\n  {reading.choices}")
         for one in reading.rules:
-            paise = "refused" if one.paise is None else f"{one.paise / 100:,.0f}"
-            typer.echo(f"  {one.rule.name:34} {paise:>10}  {one.rule.settings}")
-            if one.missed_car_wh or one.unserved_wh or one.paise is None:
-                typer.echo(
-                    f"  {'':34} {'':>10}  the car missed {one.missed_car_wh / 1000:,.1f} kWh, and "
-                    f"{one.unserved_wh / 1000:,.1f} kWh of use had no power"
-                )
-        saves = reading.battery_saves
+            typer.echo(f"  {one.rule.name:34} {one.paise / 100:>10,.0f}  {one.rule.settings}")
+            typer.echo(
+                f"  {'':34} {'':>10}  the car missed {one.missed_car_wh / 1000:,.1f} kWh, and "
+                f"{one.unserved_wh / 1000:,.1f} kWh of use had no power"
+            )
         typer.echo(f"  chosen on the training homes: {reading.best}")
-        amount = "no answer" if saves is None else f"{saves / 100:,.0f}"
-        typer.echo(f"  {'the battery saves':34} {amount:>10}")
+        typer.echo(f"  {'the battery saves':34} {reading.battery_saves / 100:>10,.0f}")
     if len(result.readings) > 1:
         same = "agree" if result.agree else "disagree. It depends on the reading"
         typer.echo(f"\nOn whether a battery lowers the yearly cost, the readings {same}.")

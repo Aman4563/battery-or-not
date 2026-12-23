@@ -10,15 +10,16 @@ that the tool works.
 
 At each step a controller sees the present step, the steps that are over, the month's meter reading,
 the battery's charge, and when a plugged-in car leaves. It never sees a later step. Tests change the
-future of a home at every hour of the day through two months, and check that no earlier decision
-changes. Ten controllers that do look ahead, each in its own way, are all caught.
+future of a home at every hour of the week, through two months, and check that no earlier decision
+changes. Fourteen controllers that do look ahead, each in its own way, are caught. One kind can't be
+caught by such a test: a controller that keeps a plan in a module, under something that all homes share.
 
 A controller asks, and the simulator decides what is possible. Every request that is changed is counted.
-What a controller gets to see is a copy, so it can't alter what is billed.
+What a controller sees is separate from what is billed, so ordinary code can't alter the bill.
 
 - The simulator charges the car in time even if the controller forgets it, as long as the power stays on.
-  If a cut falls late in its stay, the car can leave short. That energy is counted.
-- A rule that leaves a car with less than charging at once would is refused. It gets no price.
+  If a cut falls late in its stay, the car can leave short. That energy is counted and always shown. **It
+  costs Rs 25 for each kWh, which is our assumption.** The price is the same for every rule.
 - In a power cut the home runs on its battery, including the part held back for cuts. Without a battery
   the solar plant shuts down as well.
 
@@ -29,7 +30,10 @@ What a controller gets to see is a copy, so it can't alter what is billed.
 | The battery does not lose capacity with age | Better |
 | It draws nothing while it stands by | Better |
 | Use and sun in the present hour are known exactly | Better |
-| In a cut it carries the whole home, and solar runs even with an empty battery | Better |
+| In a cut it carries the whole home, and solar runs even with an empty battery | Better for comfort. Worse in rupees: use without power costs nothing here, and the battery pays for its wear |
+| It loses 5% on the way in and 5% on the way out, at any power and in any heat | Better |
+| The time the car leaves is known exactly once it is plugged in | Better, for rules and planners that shift the car |
+| Household use and car trips follow a made-up pattern | Unclear |
 | Each hour is netted as a whole, so use and sun within the hour cancel | Unclear. Bills count less traffic both ways |
 | Peak demand is an average over the hour. This matters in Bihar | Unclear. Short peaks are missed, with a battery and without |
 | Solar output is 2.5% to 6.7% below the long-term average | Unclear. There is less spare sun to store |

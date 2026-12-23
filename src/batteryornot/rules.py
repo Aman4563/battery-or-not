@@ -190,14 +190,8 @@ def others(rule: Rule) -> Iterator[Callable[[Rule], list[Rule]]]:
         ]
 
 
-Cost = Callable[[Rule, HomeYear], int | None]
-"""A home's yearly cost under a rule, in paise. None refuses the rule for that home."""
-
-
-def total_cost(rule: Rule, homes: Sequence[HomeYear], cost: Cost) -> float:
-    """Over all the homes. A rule that is refused for one of them costs more than any other."""
-    costs = [cost(rule, home) for home in homes]
-    return sum(c if c is not None else float("inf") for c in costs)
+Cost = Callable[[Rule, HomeYear], int]
+"""A home's yearly cost under a rule, in paise."""
 
 
 def tune(
@@ -212,8 +206,8 @@ def tune(
         raise ValueError("no training homes")
 
     @cache
-    def total(rule: Rule) -> float:
-        return total_cost(rule, training, cost)
+    def total(rule: Rule) -> int:
+        return sum(cost(rule, home) for home in training)
 
     best = {}
     for rule in rules:

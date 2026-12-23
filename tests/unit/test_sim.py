@@ -2,15 +2,26 @@ import contextlib
 import math
 import random
 from collections.abc import Callable
-from dataclasses import FrozenInstanceError, fields, replace
+from dataclasses import fields, replace
 from datetime import datetime, timedelta
+from functools import cache
 
 import pytest
 
 from batteryornot.bill import Home
 from batteryornot.home import NO_BATTERY, Battery, HomeYear, Session
 from batteryornot.rules import DO_NOTHING, EVENINGS, FILLS, RULES, Rule, hours
-from batteryornot.sim import Action, CarView, Controller, Run, View, score, simulate, wear_cost
+from batteryornot.sim import (
+    Action,
+    CarView,
+    Controller,
+    History,
+    Run,
+    View,
+    score,
+    simulate,
+    wear_cost,
+)
 from batteryornot.tariff import load
 
 BATTERY = Battery(5000, 2500, keep_wh=500)
@@ -18,7 +29,13 @@ DAYS = 30
 
 
 def random_home(
-    seed: int, *, cuts: float = 0.05, minutes: int = 60, days: int = DAYS, load: int = 3000
+    seed: int,
+    *,
+    cuts: float = 0.05,
+    minutes: int = 60,
+    days: int = DAYS,
+    load: int = 3000,
+    sun: int = 1000,
 ) -> HomeYear:
     rng = random.Random(seed)
     per_day = 24 * 60 // minutes
@@ -37,8 +54,7 @@ def random_home(
         minutes,
         tuple(rng.randrange(load) for _ in range(steps)),
         tuple(
-            rng.randrange(1000) if 6 <= i % per_day * 24 // per_day < 18 else 0
-            for i in range(steps)
+            rng.randrange(sun) if 6 <= i % per_day * 24 // per_day < 18 else 0 for i in range(steps)
         ),
         tuple(cars),
         tuple(rng.random() >= cuts for _ in range(steps)),
@@ -91,18 +107,24 @@ def record(make: Callable[[HomeYear], Controller], home: HomeYear, last: int) ->
 
 TWO_MONTHS = random_home(1, days=61, load=1000)
 """About 360 units a month, so its months end between the limits of 250 and 500."""
-CUTS = [*range(0, len(TWO_MONTHS.load) - 1, 17), len(TWO_MONTHS.load) - 2]
-"""17 and 24 share no factor, so the cuts fall on every hour of the day, all through two months."""
-FUTURES = ((2, 100), (3, 8000))
-"""A future with almost no use, and one with far more in every hour than the home ever had."""
+CUTS = [*range(0, len(TWO_MONTHS.load) - 1, 5), len(TWO_MONTHS.load) - 2]
+"""5 and the 168 hours of a week share no factor, so the cuts fall on every hour of the week."""
 
 
-def with_another_future(home: HomeYear, cut: int, seed: int, load: int) -> HomeYear:
+@cache
+def future(use: int, sun: int) -> HomeYear:
+    return random_home(use + sun, cuts=0.3, days=61, load=use, sun=sun)
+
+
+FUTURES = (future(100, 50), future(8000, 3000))
+"""A dark one with almost no use, and a bright one with far more use than the home ever had."""
+
+
+def with_another_future(home: HomeYear, cut: int, other: HomeYear) -> HomeYear:
     """The same home up to and including the step at cut, and a different one after it.
 
     It has another id, so that nothing planned for the first home can be looked up.
     """
-    other = random_home(seed, cuts=0.3, days=61, load=load)
     keep = [car for car in home.cars if car.arrive <= cut]
     end = max(cut + 1, keep[-1].leave if keep else 0)
     return replace(
@@ -116,20 +138,25 @@ def with_another_future(home: HomeYear, cut: int, seed: int, load: int) -> HomeY
 
 
 def check_no_look_ahead(make: Callable[[HomeYear], Controller]) -> None:
+    """A controller that keeps a plan in a module, under something all the homes share, gets past
+    this. No test that only runs a controller can rule that out.
+    """
     whole = record(make, TWO_MONTHS, len(TWO_MONTHS.load))
     for cut in CUTS:
-        for seed, load_most in FUTURES:
-            changed = with_another_future(TWO_MONTHS, cut, seed, load_most)
+        for other in FUTURES:
+            changed = with_another_future(TWO_MONTHS, cut, other)
             assert record(make, changed, cut) == whole[: cut + 1]
 
 
 def test_the_futures_are_far_apart() -> None:
-    assert {cut % 24 for cut in CUTS} == set(range(24))
+    assert {cut % 168 for cut in CUTS} == set(range(168))
     june = 30 * 24
-    small, large = (with_another_future(TWO_MONTHS, 17, *future) for future in FUTURES)
+    small, large = (with_another_future(TWO_MONTHS, 17, other) for other in FUTURES)
     for part in (slice(0, june), slice(june, None)):
         low, middle, high = (sum(h.load[part]) / 1000 for h in (small, TWO_MONTHS, large))
         assert low < 250 < middle < 500 < 1000 < high
+        dark, middle, bright = (sum(h.sun[part]) / 1000 for h in (small, TWO_MONTHS, large))
+        assert dark < 100 < middle < 250 < bright
     assert max(large.load) > 5 * max(TWO_MONTHS.load) > 5 * max(small.load[18:])
 
 
@@ -195,6 +222,20 @@ def load_ahead_for_a_while(home: HomeYear, now: int) -> int:
     return load_ahead(1)(home, now) if 490 <= now < 700 else 0
 
 
+def load_ahead_once_a_week(day: int) -> Callable[[HomeYear, int], int]:
+    """At 18:00 on one day of the week. The home starts on a Monday."""
+    return lambda home, now: load_ahead(1)(home, now) if now % 168 == day * 24 + 18 else 0
+
+
+def month_makes_more_sun_than(units: int) -> Callable[[HomeYear, int], int]:
+    def fact(home: HomeYear, now: int) -> int:
+        june = 30 * 24
+        month = home.sun[:june] if now < june else home.sun[june:]
+        return int(sum(month) > units * 1000)
+
+    return fact
+
+
 PLANS: dict[str, tuple[int, ...]] = {}
 
 
@@ -212,6 +253,10 @@ CHEATS = {
     "next arrival, only at 08:00": next_arrival_at_eight,
     "load over the highest of all": share_of_highest_load,
     "next load, in steps 490 to 699": load_ahead_for_a_while,
+    "next load, only on Mondays at 18:00": load_ahead_once_a_week(0),
+    "next load, only on Sundays at 18:00": load_ahead_once_a_week(6),
+    "month makes more than 100 units of sun": month_makes_more_sun_than(100),
+    "month makes more than 250 units of sun": month_makes_more_sun_than(250),
     "a plan kept by the home's id": planned_before,
 }
 
@@ -226,28 +271,66 @@ def test_a_controller_that_uses_only_the_present_is_not_blamed() -> None:
     check_no_look_ahead(lambda home: Cheat(home, load_ahead(0)))
 
 
-def test_a_controller_sees_finished_steps_only_and_cannot_change_them() -> None:
+def test_a_controller_sees_finished_steps_only() -> None:
     home = random_home(7)
-    kept: list[View] = []
+    counts = []
 
-    class Meddler:
+    class Looks(Idle):
         def decide(self, view: View) -> Action:
-            assert type(view.past) is tuple
             assert len(view.past) == (view.now - home.start) // timedelta(hours=1)
-            assert all(step.start < view.now for step in view.past[-3:])
-            kept.append(view)
-            with pytest.raises(FrozenInstanceError):
-                view.now = home.start  # type: ignore[misc]
-            if view.past:
-                with pytest.raises(FrozenInstanceError):
-                    view.past[-1].imported_wh = 0  # type: ignore[misc]
+            assert all(step.start < view.now for step in view.past)
+            with pytest.raises(IndexError):
+                view.past[len(view.past)]
+            counts.append(len(view.past))
             return Action(500, 0)
 
-    run = simulate(home, BATTERY, 3000, Meddler())
-    assert all(view.past == run.steps[: len(view.past)] for view in kept[::50])
-    # A view holds plain amounts. None of them leads back to the home or to the record.
-    plain = (int, bool, datetime, CarView, tuple, type(None))
+    run = simulate(home, BATTERY, 3000, Looks())
+    assert counts == list(range(len(home.load)))
+    # A view holds plain amounts and finished steps. None of them leads back to the home.
+    kept: list[View] = []
+
+    class Keeps(Idle):
+        def decide(self, view: View) -> Action:
+            kept.append(view)
+            return Action(500, 0)
+
+    assert simulate(home, BATTERY, 3000, Keeps()).steps == run.steps
+    plain = (int, bool, datetime, CarView, History, type(None))
     assert all(isinstance(getattr(kept[-1], f.name), plain) for f in fields(View))
+    assert vars(kept[-1].past).keys() == {"_steps"}
+    assert tuple(kept[-1].past) == run.steps
+
+
+def rewrite(thing: object, **values: int) -> None:
+    """Both ways to change a frozen object."""
+    for name, value in values.items():
+        vars(thing)[name] = value
+        object.__setattr__(thing, name, value)
+
+
+class Meddler:
+    """Rewrites everything it was shown, and drops steps from the past."""
+
+    def __init__(self, inner: Controller) -> None:
+        self.inner = inner
+
+    def decide(self, view: View) -> Action:
+        action = self.inner.decide(view)
+        for step in view.past[-2:]:
+            rewrite(step, imported_wh=0, exported_wh=9999, battery_wh=0, car_wh=0, load_wh=0)
+        if view.car:
+            rewrite(view.car, must_wh=0, most_wh=0, need_wh=0)
+        rewrite(view, load_wh=0, charge_most_wh=0, discharge_most_wh=0, stored_wh=0, grid=False)
+        rewrite(view, month_taken_wh=0, month_sent_wh=0)
+        if len(view.past) % 100 == 99:
+            view.past._steps.clear()  # type: ignore[attr-defined]
+        return action
+
+
+@pytest.mark.parametrize("rule", [Rule("sun", battery=True), Rule("late", car_from=120)])
+def test_a_controller_that_rewrites_what_it_sees_changes_nothing(rule: Rule) -> None:
+    home = random_home(7)
+    assert simulate(home, BATTERY, 3000, Meddler(rule)) == simulate(home, BATTERY, 3000, rule)
 
 
 def check_energy(run: Run, battery: Battery) -> None:
@@ -373,6 +456,7 @@ def test_score_is_the_bills_plus_wear() -> None:
     tariff = load("bihar-ds2")
     result = score(run, Home("single_phase", 3000, on_time_of_day=True), tariff, 40_000)
     assert result.wear_paise == round(run.discharged_wh * 0.4)
+    assert result.missed_car_paise == 0
     assert result.total == result.bill.total + result.wear_paise
     assert sum(b.billed_wh for b in result.bill.bills) == sum(s.imported_wh for s in run.steps)
 
@@ -407,6 +491,16 @@ def test_a_cut_before_the_car_leaves_can_leave_it_short() -> None:
     assert simulate(home, NO_BATTERY, 0, Idle()).missed_car_wh == 7000 - 400
 
 
+def test_what_the_car_misses_has_a_price() -> None:
+    home = flat_home((Session(18, 20, 9000),))
+    run = simulate(home, NO_BATTERY, 0, DO_NOTHING)
+    assert run.missed_car_wh == 2400
+    result = score(run, Home("single_phase", 3000, on_time_of_day=True), load("bihar-ds2"), 40_000)
+    # 2.4 kWh at Rs 25.
+    assert result.missed_car_paise == 6000
+    assert result.total == result.bill.total + 6000
+
+
 def test_a_session_that_ends_with_the_year_is_counted_too() -> None:
     last = 30 * 24
     home = flat_home((Session(last - 1, last, 5000),))
@@ -418,7 +512,7 @@ def test_wear_counts_what_the_battery_gives_in_a_cut() -> None:
     home = replace(home, grid=(True, False, *home.grid[2:]))
     run = simulate(home, Battery(5000, 2500), 0, Asks(Action(2000)))
     assert run.discharged_wh == 800
-    assert wear_cost(run, 40_000) == 320
+    assert wear_cost(run.discharged_wh, 40_000) == 320
 
 
 def test_a_partly_filled_battery_still_takes_spare_sun() -> None:

@@ -6,18 +6,21 @@ changed is counted.
 """
 
 import math
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from itertools import groupby
-from typing import Protocol
+from typing import Protocol, overload
 
 from batteryornot.bill import Choices, Home, YearBill, ceil, rounded, year
 from batteryornot.home import Battery, HomeYear, Session
 from batteryornot.meter import Readings, Step, read_meter
-from batteryornot.tariff import Tariff
+from batteryornot.tariff import SCALE, Tariff
 
 CAR_W = 3300
 """A common home charger: 15 A at 220 V."""
+MISSED_CAR_RATE = 25 * SCALE
+"""Our assumption for what each kWh that the car misses costs, whatever the controller."""
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,24 @@ class Past:
     grid: bool
 
 
+class History(Sequence[Past]):
+    """The steps that are over, to read only. They are not the objects that get billed."""
+
+    def __init__(self, steps: list[Past]) -> None:
+        self._steps = steps
+
+    def __len__(self) -> int:
+        return len(self._steps)
+
+    @overload
+    def __getitem__(self, index: int) -> Past: ...
+    @overload
+    def __getitem__(self, index: slice) -> tuple[Past, ...]: ...
+    def __getitem__(self, index: int | slice) -> Past | tuple[Past, ...]:
+        found = self._steps[index]
+        return tuple(found) if isinstance(found, list) else found
+
+
 @dataclass(frozen=True)
 class View:
     """Everything a controller may know when it decides."""
@@ -64,8 +85,8 @@ class View:
     month_taken_wh: int
     """Taken from the grid this month, before this step. A home can read it off its meter."""
     month_sent_wh: int
-    past: tuple[Past, ...]
-    """The steps that are over. A copy, so that a controller can't change what is billed."""
+    past: Sequence[Past]
+    """The steps that are over. It grows as the simulation goes on."""
 
 
 @dataclass(frozen=True)
@@ -140,6 +161,8 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
     minutes = home.minutes
     car_most = CAR_W * minutes // 60
     past: list[Past] = []
+    shown: list[Past] = []
+    history = History(shown)
     taken = sent = 0
     stored = [0]
     unserved, wasted = [], []
@@ -160,6 +183,7 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
         solar = sun * solar_w // 1000
         have = stored[-1]
         car = None
+        most = must = 0
         if session:
             left = session.leave - index
             most = min(need, car_most)
@@ -181,13 +205,13 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
             car,
             taken,
             sent,
-            tuple(past),
+            history,
         )
         asked = controller.decide(view)
         car_asked, battery_asked = whole(asked.car_wh), whole(asked.battery_wh)
 
         if grid:
-            charged = clamp(car_asked, car.must_wh, car.most_wh) if car else 0
+            charged = clamp(car_asked, must, most)
             moved = clamp(battery_asked, -give, fill)
             net = load + charged + moved - solar
             imported, exported = max(net, 0), max(-net, 0)
@@ -206,7 +230,9 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
         need -= charged
         taken, sent = taken + imported, sent + exported
         stored.append(after(battery, have, moved))
-        past.append(Past(now, load, solar, charged, moved, imported, exported, grid))
+        step = Past(now, load, solar, charged, moved, imported, exported, grid)
+        past.append(step)
+        shown.append(replace(step))
     if session:
         missed += need
     return Run(
@@ -218,21 +244,28 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
 class Score:
     bill: YearBill
     wear_paise: int
+    missed_car_paise: int
+    """The energy that the car missed, at `MISSED_CAR_RATE`."""
 
     @property
     def total(self) -> int:
         """Unused credit after the last month stays out, like energy left in the battery."""
-        return self.bill.total + self.wear_paise
+        return self.bill.total + self.wear_paise + self.missed_car_paise
 
 
-def wear_cost(run: Run, rate: int) -> int:
+def wear_cost(discharged_wh: int, rate: int) -> int:
     """Wear in paise, at a rate for each kWh that the battery gave, in cuts as well."""
-    return rounded(run.discharged_wh * rate, 100_000)
+    return rounded(discharged_wh * rate, 100_000)
+
+
+def missed_car_cost(missed_wh: int) -> int:
+    """In paise."""
+    return rounded(missed_wh * MISSED_CAR_RATE, 100_000)
 
 
 def score(
     run: Run, home: Home, tariff: Tariff, wear_rate: int, choices: Choices | None = None
 ) -> Score:
-    """The year's bills, plus wear at a rate for each kWh the battery gives."""
+    """The year's bills, plus wear for each kWh the battery gives, plus what the car missed."""
     bills = year(run.months(tariff), home, tariff, choices)
-    return Score(bills, wear_cost(run, wear_rate))
+    return Score(bills, wear_cost(run.discharged_wh, wear_rate), missed_car_cost(run.missed_car_wh))
