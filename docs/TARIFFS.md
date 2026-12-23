@@ -34,7 +34,7 @@ Units left over count as if they were made in the off-peak hours (clause 8.1). I
 
 The difference is large, and it can decide whether a battery pays. Maharashtra's regulator noticed the
 same problem in its own rule and settled it for homes: units can be used at any hour (order in Case No.
-217 of 2024, paragraphs 7.13.74 to 7.13.80). We found no such ruling in Bihar, so the file holds both
+217 of 2024, paragraphs 7.13.74 to 7.13.80). We found no such decision in Bihar, so the file holds both
 readings.
 
 ## Left out
