@@ -1,0 +1,356 @@
+[
+ {
+  "name": "Peak below 75% of contract",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100,
+   "17:00": 120,
+   "23:00": 80
+  },
+  "exported": {},
+  "peak_kw": 2,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 7.42 x 80% = 593.60; 120 x 7.42 x 110% = 979.44; 80 x 7.42 = 593.60; 75% of 3 kW = 2.25, billed as 3 kW x 80 = 240",
+  "lines": [
+   "593.60",
+   "979.44",
+   "593.60",
+   "240.00"
+  ],
+  "total": "2406.64",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Prepaid meter",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "prepaid": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100,
+   "17:00": 120,
+   "23:00": 80
+  },
+  "exported": {},
+  "peak_kw": 2,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 7.42 x 80% = 593.60; 120 x 7.42 x 110% = 979.44; 80 x 7.42 = 593.60; 300 x -0.25 = -75.00; demand 240",
+  "lines": [
+   "593.60",
+   "979.44",
+   "593.60",
+   "-75.00",
+   "240.00"
+  ],
+  "total": "2331.64",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "75% of contract is the floor",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 4,
+   "on_time_of_day": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100,
+   "17:00": 120,
+   "23:00": 80
+  },
+  "exported": {},
+  "peak_kw": 2.9,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 7.42 x 80% = 593.60; 120 x 7.42 x 110% = 979.44; 80 x 7.42 = 593.60; 75% of 4 kW = 3 kW x 80 = 240",
+  "lines": [
+   "593.60",
+   "979.44",
+   "593.60",
+   "240.00"
+  ],
+  "total": "2406.64",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Peak above 75%, part kW counts as one",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 4,
+   "on_time_of_day": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100,
+   "17:00": 120,
+   "23:00": 80
+  },
+  "exported": {},
+  "peak_kw": 3.2,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 7.42 x 80% = 593.60; 120 x 7.42 x 110% = 979.44; 80 x 7.42 = 593.60; 3.2 kW billed as 4 x 80 = 320",
+  "lines": [
+   "593.60",
+   "979.44",
+   "593.60",
+   "320.00"
+  ],
+  "total": "2486.64",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Peak at 105% is not yet an excess",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 4,
+   "on_time_of_day": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100,
+   "17:00": 120,
+   "23:00": 80
+  },
+  "exported": {},
+  "peak_kw": 4.2,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 7.42 x 80% = 593.60; 120 x 7.42 x 110% = 979.44; 80 x 7.42 = 593.60; 4.2 kW billed as 5 x 80 = 400",
+  "lines": [
+   "593.60",
+   "979.44",
+   "593.60",
+   "400.00"
+  ],
+  "total": "2566.64",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Peak just above 105%",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 4,
+   "on_time_of_day": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100,
+   "17:00": 120,
+   "23:00": 80
+  },
+  "exported": {},
+  "peak_kw": 4.21,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 7.42 x 80% = 593.60; 120 x 7.42 x 110% = 979.44; 80 x 7.42 = 593.60; 4 x 80 = 320; excess 0.21 billed as 1 x 160 = 160",
+  "lines": [
+   "593.60",
+   "979.44",
+   "593.60",
+   "320.00",
+   "160.00"
+  ],
+  "total": "2646.64",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Peak far above contract, as with a car charger",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 4,
+   "on_time_of_day": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100,
+   "17:00": 120,
+   "23:00": 80
+  },
+  "exported": {},
+  "peak_kw": 6.3,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 7.42 x 80% = 593.60; 120 x 7.42 x 110% = 979.44; 80 x 7.42 = 593.60; 4 x 80 = 320; excess 2.3 billed as 3 x 160 = 480",
+  "lines": [
+   "593.60",
+   "979.44",
+   "593.60",
+   "320.00",
+   "480.00"
+  ],
+  "total": "2966.64",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Solar, left-over units off-peak only",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "bihar-2018-same-zone"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 20,
+   "17:00": 100,
+   "23:00": 60
+  },
+  "exported": {
+   "09:00": 250
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "off-peak 250 - 20 = 230 banked; peak 100 x 8.162 = 816.20; normal 60 x 7.42 = 445.20; demand 240",
+  "lines": [
+   "816.20",
+   "445.20",
+   "240.00"
+  ],
+  "total": "1501.40",
+  "bank_after_wh": 230000,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home, left-over units at any hour",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "bihar-2018-any-hour"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 20,
+   "17:00": 100,
+   "23:00": 60
+  },
+  "exported": {
+   "09:00": 250
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "230 left over cancels 60 normal and 100 peak, leaving 70 banked; demand 240",
+  "lines": [
+   "240.00"
+  ],
+  "total": "240.00",
+  "bank_after_wh": 70000,
+  "credit_after": "0"
+ },
+ {
+  "name": "Banked units used off-peak next month",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "bihar-2018-same-zone"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 10
+  },
+  "exported": {
+   "09:00": 20
+  },
+  "peak_kw": 1,
+  "bank_wh": 10000,
+  "credit": "0",
+  "working": "off-peak 50 - 20 - 10 = 20 x 5.936 = 118.72; peak 10 x 8.162 = 81.62; demand 240",
+  "lines": [
+   "118.72",
+   "81.62",
+   "240.00"
+  ],
+  "total": "440.34",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Any hour, too few units: peak use first",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "bihar-2018-any-hour"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 20,
+   "17:00": 100,
+   "23:00": 60
+  },
+  "exported": {
+   "09:00": 100
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "80 left over cancels 80 of the 100 peak; 20 x 8.162 = 163.24; 60 x 7.42 = 445.20; demand 240",
+  "lines": [
+   "163.24",
+   "445.20",
+   "240.00"
+  ],
+  "total": "848.44",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home, cheap hours first",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "bihar-2018-any-hour"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 20,
+   "17:00": 100,
+   "23:00": 60
+  },
+  "exported": {
+   "09:00": 100
+  },
+  "choices": {
+   "cancel_first": "cheap"
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "80 left over cancels 60 normal and 20 peak; 80 x 8.162 = 652.96; demand 240",
+  "lines": [
+   "652.96",
+   "240.00"
+  ],
+  "total": "892.96",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ }
+]
