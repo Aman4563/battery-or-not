@@ -96,11 +96,7 @@ def show(result: Comparison) -> None:
         typer.echo(f"SIMULATED: {' and '.join(result.simulated)}. Not a result about real homes.")
     typer.echo("Average rupees a year: bills plus battery wear, without the battery's price.")
     for reading in result.readings:
-        choices = reading.choices
-        typer.echo(
-            f"\n{reading.home.scheme}, solar units cancel {choices.cancel_first} hours first, "
-            f"unknown year-end rate: {choices.unknown_year_end.replace('_', ' ')}"
-        )
+        typer.echo(f"\n{reading.home.scheme}\n  {reading.choices}")
         for name, paise in reading.paise.items():
             typer.echo(f"  {name:34} {paise / 100:>10,.0f}")
         typer.echo(f"  {'the battery saves':34} {reading.battery_saves / 100:>10,.0f}")

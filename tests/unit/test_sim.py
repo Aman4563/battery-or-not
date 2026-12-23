@@ -217,7 +217,7 @@ def test_score_is_the_bills_plus_wear() -> None:
     fill = Rule("fill", battery=True, give=(17 * 60, 24 * 60), fill=(540, 1020))
     run = simulate(home, Battery(5000, 2500), 0, fill)
     tariff = load("bihar-ds2")
-    result = score(run, Home("single_phase", 3000), tariff, 40_000)
+    result = score(run, Home("single_phase", 3000, on_time_of_day=True), tariff, 40_000)
     assert result.wear_paise == round(run.discharged_wh * 0.4)
     assert result.total == result.bill.total + result.wear_paise
     assert sum(b.billed_wh for b in result.bill.bills) == sum(s.imported_wh for s in run.steps)
