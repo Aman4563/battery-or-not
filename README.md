@@ -14,7 +14,8 @@ uv sync
 uv run batteryornot tariffs
 ```
 
-It can't work out a bill or give advice yet.
+There is also a bill calculator, used from Python so far: see [how a bill is worked out](docs/method.md).
+It can't say yet whether a battery pays.
 
 This is not financial advice.
 

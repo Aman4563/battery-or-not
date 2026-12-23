@@ -1,0 +1,245 @@
+[
+ {
+  "name": "100 units, no rebate",
+  "home": {
+   "phase": "single_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 3.96 = 396.00; wheeling 100 x 1.60 = 160.00; fixed 130; duty 16% = 109.76",
+  "lines": [
+   "396.00",
+   "160.00",
+   "130.00",
+   "109.76"
+  ],
+  "total": "795.76",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "101 units, no rebate",
+  "home": {
+   "phase": "single_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 101
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "396.00 + 1 x 10.80; wheeling 101 x 1.60 = 161.60; fixed 130; duty 16% = 111.74",
+  "lines": [
+   "396.00",
+   "10.80",
+   "161.60",
+   "130.00",
+   "111.74"
+  ],
+  "total": "810.14",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "300 units, no rebate",
+  "home": {
+   "phase": "single_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 300
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "396.00 + 200 x 10.80 = 2160.00; wheeling 300 x 1.60 = 480.00; fixed 130; duty 16% = 506.56",
+  "lines": [
+   "396.00",
+   "2160.00",
+   "480.00",
+   "130.00",
+   "506.56"
+  ],
+  "total": "3672.56",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "301 units, no rebate",
+  "home": {
+   "phase": "single_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 301
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "396.00 + 2160.00 + 1 x 15.03; wheeling 301 x 1.60 = 481.60; fixed 130; duty 16% = 509.22",
+  "lines": [
+   "396.00",
+   "2160.00",
+   "15.03",
+   "481.60",
+   "130.00",
+   "509.22"
+  ],
+  "total": "3691.85",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "500 units, no rebate",
+  "home": {
+   "phase": "single_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 500
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "396.00 + 2160.00 + 200 x 15.03 = 3006.00; wheeling 500 x 1.60 = 800.00; fixed 130; duty 16% = 1038.72",
+  "lines": [
+   "396.00",
+   "2160.00",
+   "3006.00",
+   "800.00",
+   "130.00",
+   "1038.72"
+  ],
+  "total": "7530.72",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "501 units, no rebate",
+  "home": {
+   "phase": "single_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 501
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "396.00 + 2160.00 + 3006.00 + 1 x 17.53; wheeling 501 x 1.60 = 801.60; fixed 130; duty 16% = 1041.78",
+  "lines": [
+   "396.00",
+   "2160.00",
+   "3006.00",
+   "17.53",
+   "801.60",
+   "130.00",
+   "1041.78"
+  ],
+  "total": "7552.91",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "300 units, rebate, three phase, 12 kW, city",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 12,
+   "urban": true,
+   "on_time_of_day": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 120,
+   "17:00": 180
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "396.00 + 2160.00; rebate 120 x -0.85 = -102.00; wheeling 480; fixed 435 + 215 + 10 = 660; 16% of 3594.00 = 575.04",
+  "lines": [
+   "396.00",
+   "2160.00",
+   "-102.00",
+   "480.00",
+   "435.00",
+   "215.00",
+   "10.00",
+   "575.04"
+  ],
+  "total": "4169.04",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Solar units used in the evening",
+  "home": {
+   "phase": "single_phase",
+   "solar_kw": 3,
+   "on_time_of_day": true,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 10,
+   "17:00": 120,
+   "00:00": 60
+  },
+  "exported": {
+   "09:00": 150
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "140 left over cancels 60 night and 80 evening, leaving 40; 40 x 3.96 = 158.40; wheeling 64; fixed 130; 16% of 352.40 = 56.38",
+  "lines": [
+   "158.40",
+   "64.00",
+   "130.00",
+   "56.38"
+  ],
+  "total": "408.78",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Solar units carried forward",
+  "home": {
+   "phase": "single_phase",
+   "solar_kw": 3,
+   "on_time_of_day": true,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "17:00": 100
+  },
+  "exported": {
+   "09:00": 150
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "50 banked; fixed 130; duty 20.80",
+  "lines": [
+   "130.00",
+   "20.80"
+  ],
+  "total": "150.80",
+  "bank_after_wh": 50000,
+  "credit_after": "0"
+ }
+]
