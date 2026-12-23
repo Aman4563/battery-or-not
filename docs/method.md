@@ -39,8 +39,8 @@ reading that could change a home's bill. An answer has to hold for all of them, 
 | Which hours left-over solar units cancel first (Bihar's any-hour reading, Maharashtra, Kerala's 2025 rules within each part of the day) | The dearest | The cheapest | No |
 | Kerala, 2020 rules: what unused units earn on 31 March | The last rate found, Rs 3.26 for 2024-25 | Nothing | No |
 | Maharashtra, load above 10 kW: whether the grid support charge has started | It has | Not yet, and 12% of exports are kept | No. The charge is on units made, which a battery doesn't change |
-| Bihar: whether solar units can cancel use outside the off-peak hours | None. Both readings are always worked out | | The off-peak reading favours it strongly |
-| Kerala: which solar rules apply | None. Both sets are always worked out | | It depends on the home |
+| Bihar: whether solar units can cancel use outside the off-peak hours | None. `ways()` lists both readings | | The off-peak reading favours it strongly |
+| Kerala: which solar rules apply | None. `ways()` lists both sets | | It depends on the home |
 
 ## Our other assumptions
 
