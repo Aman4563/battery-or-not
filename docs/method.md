@@ -41,7 +41,7 @@ whether the solar rule used is disputed or unclear. See the [tariff notes](TARIF
 
 ## Checks
 
-- Bills worked out by hand from the official text, before the code was written, with the working shown:
+- Bills worked out by hand from the official text, nearly all before the code was written, with the working shown:
   [`tests/fixtures/bills`](../tests/fixtures/bills)
 - On random homes: using more never lowers a bill, units are never created, and splitting the steps
   changes nothing
