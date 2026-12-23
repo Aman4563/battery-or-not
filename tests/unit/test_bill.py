@@ -593,7 +593,7 @@ def test_solar_output_can_be_zero_but_not_negative() -> None:
 )
 def test_bad_steps_are_refused(change: dict[str, int], message: str) -> None:
     month = steps(60)
-    late = month[:23] + [replace(month[23], **change), *month[24:]]
+    late = [*month[:23], replace(month[23], **change), *month[24:]]
     with pytest.raises(ValueError, match=message):
         read_meter(late, load("kerala-lt1"))
 
