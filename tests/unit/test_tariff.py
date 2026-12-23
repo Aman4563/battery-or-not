@@ -100,6 +100,7 @@ def test_other_charges_match_a_second_reading() -> None:
     assert [(m.single_phase, m.three_phase, m.only) for m in t.load("kerala-lt1").meter_rent] == [
         (60_000, 150_000, "everyone"),
         (100_000, 200_000, "solar"),
+        (300_000, 350_000, "solar"),
     ]
     assert [p.rate for p in t.load("bihar-ds2").per_unit] == [-2500]
     assert [p.rate for p in t.load("maharashtra-lt1b").per_unit] == [16_000]

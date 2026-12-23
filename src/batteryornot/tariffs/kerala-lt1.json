@@ -194,9 +194,22 @@
       ]
     },
     {
-      "label": "Solar meter rent",
+      "label": "Solar generation meter rent",
       "single_phase": "10",
       "three_phase": "20",
+      "only": "solar",
+      "cite": [
+        {
+          "source": "kserc-order-2024",
+          "page": 112,
+          "where": "Table 3.125"
+        }
+      ]
+    },
+    {
+      "label": "Net meter rent",
+      "single_phase": "30",
+      "three_phase": "35",
       "only": "solar",
       "cite": [
         {
