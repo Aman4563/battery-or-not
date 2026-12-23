@@ -14,14 +14,14 @@ from batteryornot.cli import CACHE
 from batteryornot.compare import Reading, caveats, compare, example_home, split
 from batteryornot.home import NO_BATTERY, Battery, HomeYear, simulated_home, sun_year
 from batteryornot.planner import Planner, SameAsYesterday, Setting
-from batteryornot.rules import DO_NOTHING, Rule
+from batteryornot.rules import Rule
 from batteryornot.sim import Run, score, simulate
 from batteryornot.solar import read_power
 from batteryornot.tariff import SCALE, load
 from batteryornot.weather import SUN_FROM
 
 BATTERY = Battery(5000, 2500)
-Result = tuple[int | None, int, int, int, int]
+Result = tuple[int, int, int, int, int]
 """Cost in paise, missed car energy, unserved use, steps out of the month's plan, with no plan."""
 
 
@@ -32,9 +32,13 @@ def run_planner(job: tuple[str, Reading, float, HomeYear]) -> Result:
         Setting(reading.home, tariff, BATTERY, wear, reading.choices), SameAsYesterday()
     )
     run = simulate(one, BATTERY, reading.home.solar_w, planner)
-    least = simulate(one, NO_BATTERY, reading.home.solar_w, DO_NOTHING).missed_car_wh
-    paise = cost(run, reading, tariff_id, wear) if run.missed_car_wh <= least else None
-    return paise, run.missed_car_wh, sum(run.unserved), planner.released, planner.failures
+    return (
+        cost(run, reading, tariff_id, wear),
+        run.missed_car_wh,
+        sum(run.unserved),
+        planner.released,
+        planner.failures,
+    )
 
 
 def cost(run: Run, reading: Reading, tariff_id: str, wear: float) -> int:
@@ -49,11 +53,9 @@ def rule_costs(tariff_id: str, reading: Reading, wear: float, homes: list[HomeYe
     return [cost(run, reading, tariff_id, wear) for run in runs]
 
 
-def rupees(paise: list[int | None]) -> str:
-    each = ["refused" if p is None else f"{p / 100:,.0f}" for p in paise]
-    known = [p for p in paise if p is not None]
-    mean = f"{sum(known) / len(known) / 100:,.0f}" if len(known) == len(paise) else "refused"
-    return f"{mean:>10}  ({', '.join(each)})"
+def rupees(paise: list[int]) -> str:
+    each = ", ".join(f"{p / 100:,.0f}" for p in paise)
+    return f"{sum(paise) / len(paise) / 100:>10,.0f}  ({each})"
 
 
 def report(
@@ -64,17 +66,14 @@ def report(
     yield f"\n{tariff_id}, wear Rs {wear:g}, {reading.home.scheme}\n  {reading.choices}"
     for one in reading.rules:
         yield f"  {one.rule.name:34} {rupees([one.paise])}  {one.rule.settings}"
-    yield f"  {'picked on the tuning homes':34} {rupees([*best])}  {reading.best}"
+    yield f"  {'picked on the tuning homes':34} {rupees(best)}  {reading.best}"
     yield f"  {'planner':34} {rupees(planned)}"
-    if None in planned:
-        yield "  the planner is refused"
-        return
-    pairs = [(p, b) for p, b in zip(planned, best, strict=True) if p is not None]
+    pairs = list(zip(planned, best, strict=True))
     ahead = sum(p < b for p, b in pairs)
     gain = sum(b - p for p, b in pairs) / len(pairs) / 100
     yield f"  {'THE PLANNER WINS' if gain > 0 else 'A SIMPLE RULE WINS'} by Rs {abs(gain):,.0f}"
     yield f"  the planner is cheaper in {ahead} of {len(pairs)} homes"
-    missed, dark, released, failures = (sum(r[i] or 0 for r in results) for i in range(1, 5))
+    missed, dark, released, failures = (sum(r[i] for r in results) for i in range(1, 5))
     yield f"  missed car energy {missed} Wh, unserved use {dark} Wh"
     yield f"  steps out of the month's plan: {released}, with no plan: {failures}"
 
@@ -92,8 +91,9 @@ def main() -> None:
     sun, air = sun_year(place, hours, SUN_FROM)
     made_up = [simulated_home(f"{i}", date(2026, 4, 1), sun, air) for i in range(asked.homes)]
     home = example_home(tariff, asked.scheme)
-    print("SIMULATED homes. Average rupees a year for a home: bills plus battery wear.")
-    for caveat in caveats(home, BATTERY, tariff, 60):
+    print("SIMULATED homes. Average rupees a year: bills, battery wear and missed car energy.")
+    rate = round(asked.wear * SCALE)
+    for caveat in caveats(home, BATTERY, tariff, 60, rate):
         print(f"- {caveat}")
     result = compare(made_up, home, BATTERY, tariff, round(asked.wear * SCALE))
     _, others = split(made_up)
