@@ -366,7 +366,8 @@
           "page": 15,
           "where": "Regulation 3(103)"
         }
-      ]
+      ],
+      "time_of_day": true
     },
     {
       "kind": "net_billing",
@@ -489,7 +490,12 @@
       "min_kw": null,
       "max_kw": null,
       "netting": {
-        "kind": "any_hour"
+        "kind": "any_hour",
+        "cancel_order": [
+          "normal",
+          "off_peak",
+          "peak"
+        ]
       },
       "year_end": {
         "kind": "unknown",
@@ -515,8 +521,14 @@
           "source": "kserc-appc-order",
           "page": 2,
           "where": "Regulation 20(1), as quoted"
+        },
+        {
+          "source": "kserc-order-2024",
+          "page": 118,
+          "where": "Paragraph 3.196: normal metering below 20 kW, no time-of-day billing"
         }
-      ]
+      ],
+      "time_of_day": false
     }
   ],
   "missing": [
@@ -543,6 +555,13 @@
     {
       "item": "Year-end payment under the 2020 regulations",
       "why": "The regulator sets it each year. The rate for 2026-27 was not found.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": []
+    },
+    {
+      "item": "Which units set the fixed charge for a home with solar",
+      "why": "The fixed charge depends on the units used in the month. No official page was found that says whether these are the units billed or all the units the home used. Bills here use the units billed.",
       "could_change_answer": false,
       "searched_on": "2026-12-23",
       "cite": []

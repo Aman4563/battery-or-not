@@ -77,15 +77,20 @@ class Position(Model):
 
 
 class Status(Model):
-    """Whether a rule applies. A dispute states every side, with the date each one is about."""
+    """Whether a rule applies, and whether its meaning is settled.
 
-    state: Literal["in_force", "disputed"]
+    disputed: sources disagree on whether it is in force.
+    unclear: it is in force, but its text can be read in more than one way.
+    Both state every side, with the date each one is about.
+    """
+
+    state: Literal["in_force", "disputed", "unclear"]
     positions: tuple[Position, ...] = ()
 
     @model_validator(mode="after")
     def _sides(self) -> Self:
-        if self.state == "disputed" and len({p.says for p in self.positions}) < 2:
-            raise ValueError("a disputed rule needs at least two different positions")
+        if self.state != "in_force" and len({p.says for p in self.positions}) < 2:
+            raise ValueError("an unsettled rule needs at least two different positions")
         return self
 
 
@@ -248,13 +253,15 @@ class YearEnd(Model):
 
 
 class AnyHour(Model):
-    """Exported units cancel imported units one for one, whatever the time."""
+    """Exports cancel imports in the same zone, then in any other zone, one for one."""
 
     kind: Literal["any_hour"]
+    cancel_order: tuple[str, ...]
+    """The zones in which left-over and banked units are used, first to last."""
 
 
 class SameZone(Model):
-    """Exports cancel imports in the same zone. What is left counts as if made in another zone."""
+    """Exports cancel imports in the same zone. What is left can only cancel imports in one zone."""
 
     kind: Literal["same_zone"]
     rest_counts_as: str
@@ -293,6 +300,8 @@ class NetMetering(Model):
     min_kw: int | None
     max_kw: int | None
     netting: Netting
+    time_of_day: bool
+    """Whether time-of-day prices apply to a home on this scheme."""
     year_end: YearEnd
     notes: tuple[str, ...] = ()
     cite: Cites
@@ -368,12 +377,13 @@ class Tariff(Model):
         if len({scheme.id for scheme in self.solar}) != len(self.solar):
             raise ValueError("two solar schemes have the same id")
         for scheme in self.solar:
-            if (
-                isinstance(scheme, NetMetering)
-                and isinstance(scheme.netting, SameZone)
-                and scheme.netting.rest_counts_as not in ids
-            ):
+            if not isinstance(scheme, NetMetering):
+                continue
+            netting = scheme.netting
+            if isinstance(netting, SameZone) and netting.rest_counts_as not in ids:
                 raise ValueError("left-over units count as a zone that doesn't exist")
+            if isinstance(netting, AnyHour) and sorted(netting.cancel_order) != sorted(ids):
+                raise ValueError("the cancel order must name every zone once")
         if self.duty is None and not any("duty" in gap.item.lower() for gap in self.missing):
             raise ValueError("a tariff without duty must list it as missing")
         return self

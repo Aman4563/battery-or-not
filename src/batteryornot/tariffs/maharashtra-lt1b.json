@@ -152,7 +152,12 @@
       "min_kw": null,
       "max_kw": null,
       "netting": {
-        "kind": "any_hour"
+        "kind": "any_hour",
+        "cancel_order": [
+          "night",
+          "evening",
+          "solar"
+        ]
       },
       "year_end": {
         "kind": "unknown",
@@ -164,7 +169,9 @@
           }
         ]
       },
-      "notes": [],
+      "notes": [
+        "The order does not say which hours left-over units cancel first. Bills here use the hours without a rebate first."
+      ],
       "cite": [
         {
           "source": "merc-solar-2019",
@@ -175,8 +182,14 @@
           "source": "merc-order-2025",
           "page": 571,
           "where": "Paragraph 7.13.79: credits can be used at all hours"
+        },
+        {
+          "source": "merc-order-2025",
+          "page": 570,
+          "where": "Paragraph 7.13.73: the solar-hours rebate also applies to homes with solar"
         }
-      ]
+      ],
+      "time_of_day": true
     }
   ],
   "missing": [

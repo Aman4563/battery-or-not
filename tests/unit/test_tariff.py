@@ -134,8 +134,10 @@ def test_solar_schemes_match_a_second_reading() -> None:
     assert billing.export_rate == 30_700
     assert (billing.peak.start, billing.peak.end, billing.peak.percent) == (1080, 1410, 150)
     assert isinstance(old, t.NetMetering)
-    (bihar,), (maharashtra,) = t.load("bihar-ds2").solar, t.load("maharashtra-lt1b").solar
+    assert (scaled.time_of_day, old.time_of_day) == (True, False)
+    (bihar, other), (maharashtra,) = t.load("bihar-ds2").solar, t.load("maharashtra-lt1b").solar
     assert isinstance(bihar, t.NetMetering) and isinstance(maharashtra, t.NetMetering)
+    assert isinstance(other, t.NetMetering) and isinstance(other.netting, t.AnyHour)
     assert bihar.netting == t.SameZone(kind="same_zone", rest_counts_as="off_peak")
     assert [s.year_end.kind for s in (old, bihar, maharashtra)] == ["unknown", "lapses", "unknown"]
 
@@ -144,6 +146,12 @@ def test_the_kerala_dispute_states_both_sides_with_dates() -> None:
     for scheme in t.load("kerala-lt1").solar:
         assert scheme.status.state == "disputed"
         assert len({p.as_of for p in scheme.status.positions}) == 2
+
+
+def test_bihar_holds_both_readings_of_its_solar_rule() -> None:
+    schemes = t.load("bihar-ds2").solar
+    assert [s.status.state for s in schemes] == ["unclear", "unclear"]
+    assert schemes[0].status == schemes[1].status
 
 
 def test_dates() -> None:
@@ -188,6 +196,7 @@ BAD: list[tuple[Callable[[dict[str, Any]], object], str]] = [
     (lambda d: d["time_of_day"].update(kind="per_unit"), "matches the kind"),
     (lambda d: d["solar"][0]["status"]["positions"].pop(), "two different positions"),
     (lambda d: d["solar"][0]["netting"]["out_of_bank"].pop("peak"), "every zone needs"),
+    (lambda d: d["solar"][2]["netting"]["cancel_order"].pop(), "every zone once"),
     (lambda d: d["solar"][0]["year_end"].pop("rate"), "year-end rate"),
     (lambda d: d.update(valid_to="2020-01-01"), "ends before it starts"),
     (lambda d: d.update(duty=None), "list it as missing"),

@@ -117,10 +117,44 @@
   "solar": [
     {
       "kind": "net_metering",
-      "id": "bihar-2018-net-metering",
-      "name": "Net metering under the 2018 regulations",
+      "id": "bihar-2018-same-zone",
+      "name": "Net metering under the 2018 regulations, left-over units used off-peak only",
       "status": {
-        "state": "in_force"
+        "state": "unclear",
+        "positions": [
+          {
+            "says": "Units left over after each zone is netted count as off-peak, so they can only cancel off-peak use. Maharashtra's regulator saw this risk in its own rule, which is worded in nearly the same way, and applies it to customers other than homes.",
+            "as_of": "2025-03-28",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on time-of-day tariffs"
+              },
+              {
+                "source": "merc-order-2025",
+                "page": 570,
+                "where": "Paragraph 7.13.74"
+              },
+              {
+                "source": "merc-order-2025",
+                "page": 571,
+                "where": "Paragraph 7.13.80"
+              }
+            ]
+          },
+          {
+            "says": "Zones are only netted first. After that the home is billed for its net use, so left-over units can cancel use at any hour, up to the total.",
+            "as_of": "2018-04-03",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on billing the net consumption"
+              }
+            ]
+          }
+        ]
       },
       "min_kw": null,
       "max_kw": null,
@@ -139,7 +173,8 @@
         ]
       },
       "notes": [
-        "A draft amendment of October 2026 would pay for unused units at the end of the year. It was not in force when this was read."
+        "A draft amendment of October 2026 would pay for unused units at the end of the year. It was not in force when this was read.",
+        "No ruling by the Bihar regulator on which reading is right was found on 2026-12-23."
       ],
       "cite": [
         {
@@ -147,7 +182,82 @@
           "page": 6,
           "where": "Clause 8.1"
         }
-      ]
+      ],
+      "time_of_day": true
+    },
+    {
+      "kind": "net_metering",
+      "id": "bihar-2018-any-hour",
+      "name": "Net metering under the 2018 regulations, left-over units used at any hour",
+      "status": {
+        "state": "unclear",
+        "positions": [
+          {
+            "says": "Units left over after each zone is netted count as off-peak, so they can only cancel off-peak use. Maharashtra's regulator saw this risk in its own rule, which is worded in nearly the same way, and applies it to customers other than homes.",
+            "as_of": "2025-03-28",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on time-of-day tariffs"
+              },
+              {
+                "source": "merc-order-2025",
+                "page": 570,
+                "where": "Paragraph 7.13.74"
+              },
+              {
+                "source": "merc-order-2025",
+                "page": 571,
+                "where": "Paragraph 7.13.80"
+              }
+            ]
+          },
+          {
+            "says": "Zones are only netted first. After that the home is billed for its net use, so left-over units can cancel use at any hour, up to the total.",
+            "as_of": "2018-04-03",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on billing the net consumption"
+              }
+            ]
+          }
+        ]
+      },
+      "min_kw": null,
+      "max_kw": null,
+      "netting": {
+        "kind": "any_hour",
+        "cancel_order": [
+          "off_peak",
+          "normal",
+          "peak"
+        ]
+      },
+      "year_end": {
+        "kind": "lapses",
+        "cite": [
+          {
+            "source": "berc-solar-2018",
+            "page": 6,
+            "where": "Clause 8.1, second proviso"
+          }
+        ]
+      },
+      "notes": [
+        "A draft amendment of October 2026 would pay for unused units at the end of the year. It was not in force when this was read.",
+        "No ruling by the Bihar regulator on which reading is right was found on 2026-12-23."
+      ],
+      "cite": [
+        {
+          "source": "berc-solar-2018",
+          "page": 6,
+          "where": "Clause 8.1"
+        }
+      ],
+      "time_of_day": true
     }
   ],
   "missing": [

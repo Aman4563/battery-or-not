@@ -24,6 +24,19 @@ file holds both sets of rules and marks each one as disputed.
 We read reports of the court order and of the Assembly answer, not the originals. If you have solar in
 Kerala, ask your section office which rules it applies.
 
+## Unclear: Bihar's solar rule
+
+When a home with solar is on time-of-day prices, Bihar's 2018 rule nets each part of the day first.
+Units left over count as if they were made in the off-peak hours (clause 8.1). It can be read two ways:
+
+- Left-over units can only cancel off-peak use, so solar made at noon does not cancel use in the evening.
+- Left-over units can cancel use at any hour, up to the home's total.
+
+The difference is large, and it can decide whether a battery pays. Maharashtra's regulator noticed the
+same problem in its own rule and settled it for homes: units can be used at any hour (order in Case No.
+217 of 2024, paragraphs 7.13.74 to 7.13.80). We found no such ruling in Bihar, so the file holds both
+readings.
+
 ## Left out
 
 A rate with no official page is left out, not estimated. These could change the answer:
