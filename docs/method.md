@@ -44,6 +44,7 @@ One bill on its own uses one reading, and says which. That is only an example.
 | Kerala, 2020 rules: what unused units earn on 31 March | The last rate found, Rs 3.26 for 2024-25, or nothing |
 | Kerala, 2025 rules: whether the 2% banking charge is taken in March, just before the year-end payment | No, or yes |
 | Maharashtra, load above 10 kW: whether the grid support charge has started | Yes, or not yet, with 12% of exports kept until then |
+| Maharashtra: what the 12% is taken from. The order says "from the energy injected into the grid" | Every unit sent out, or only what is left after use in the same part of the day |
 
 Net billing is a scheme that a home chooses. It is not a reading of net metering.
 
@@ -65,7 +66,6 @@ Rs 21.23 more if the dearest hours are cancelled first, and Rs 86.30 more if the
 | Kerala: every bill is for one month. Homes without solar are billed every two months | Unclear |
 | A slab counts watt-hours. A meter may drop the part unit | Unclear, and small |
 | Peak demand is the average over one step, so short peaks are missed. This matters in Bihar | Unclear |
-| Maharashtra: the 12% is taken from every unit sent out, before exports are set against use in the same hours. The order says "from the energy injected into the grid". Taken after, a home would lose less | Yes |
 | Maharashtra: no duty is added to the grid support charge | No effect |
 | Kerala: part of a kW counts as a whole one in the charge on connected load | No effect |
 

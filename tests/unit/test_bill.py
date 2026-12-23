@@ -359,6 +359,11 @@ def test_every_open_reading_is_listed() -> None:
     assert listed("maharashtra-lt1b", big) == [
         (maharashtra, {}),
         (maharashtra, {"grid_support": "not_yet"}),
+        (maharashtra, {"grid_support": "not_yet", "kept_from": "after_netting"}),
+    ]
+    assert listed("maharashtra-lt1b", replace(big, earlier_solar=True)) == [
+        (maharashtra, {}),
+        (maharashtra, {"grid_support": "not_yet"}),
     ]
 
 
