@@ -1,0 +1,198 @@
+{
+  "id": "maharashtra-lt1b",
+  "state": "Maharashtra",
+  "supplier": "Maharashtra State Electricity Distribution Company",
+  "covers": "Homes on low tension supply, LT I (B)",
+  "valid_from": "2026-04-01",
+  "valid_to": "2027-03-31",
+  "status": {
+    "state": "in_force"
+  },
+  "zones": [
+    {
+      "id": "solar",
+      "periods": [
+        {
+          "start": "09:00",
+          "end": "17:00"
+        }
+      ]
+    },
+    {
+      "id": "evening",
+      "periods": [
+        {
+          "start": "17:00",
+          "end": "24:00"
+        }
+      ]
+    },
+    {
+      "id": "night",
+      "periods": [
+        {
+          "start": "00:00",
+          "end": "09:00"
+        }
+      ]
+    }
+  ],
+  "units": {
+    "each_slab": [
+      {
+        "up_to": 100,
+        "rate": "3.96"
+      },
+      {
+        "up_to": 300,
+        "rate": "10.80"
+      },
+      {
+        "up_to": 500,
+        "rate": "15.03"
+      },
+      {
+        "up_to": null,
+        "rate": "17.53"
+      }
+    ],
+    "cite": [
+      {
+        "source": "merc-order-2026",
+        "page": 95,
+        "where": "Summary of LT tariff for FY 2026-27, energy charge"
+      },
+      {
+        "source": "merc-order-2025",
+        "page": 583,
+        "where": "Slabs are telescopic"
+      }
+    ]
+  },
+  "time_of_day": {
+    "kind": "per_unit",
+    "per_unit": {
+      "solar": "-0.85",
+      "evening": "0",
+      "night": "0"
+    },
+    "phases": "any",
+    "above_units": null,
+    "who": "Every home, from the first bill after a time-of-day or smart meter is fitted",
+    "cite": [
+      {
+        "source": "merc-order-2026",
+        "page": 77,
+        "where": "Table 8, FY 27"
+      },
+      {
+        "source": "merc-order-2025",
+        "page": 568,
+        "where": "Paragraph 7.13.68"
+      }
+    ]
+  },
+  "per_unit": [
+    {
+      "label": "Wheeling charge",
+      "rate": "1.60",
+      "cite": [
+        {
+          "source": "merc-order-2026",
+          "page": 95,
+          "where": "Summary of LT tariff for FY 2026-27, wheeling charge"
+        }
+      ]
+    }
+  ],
+  "fixed": {
+    "kind": "by_phase",
+    "single_phase": "130",
+    "three_phase": "435",
+    "per_10_kw_above_10_kw": "215",
+    "urban": "10",
+    "cite": [
+      {
+        "source": "merc-order-2026",
+        "page": 95,
+        "where": "Summary of LT tariff for FY 2026-27, fixed charge"
+      },
+      {
+        "source": "merc-order-2025",
+        "page": 729,
+        "where": "Note $$ (Rs 215 in 2026-27) and note (o) (Rs 10 in urban divisions)"
+      }
+    ]
+  },
+  "meter_rent": [],
+  "duty": {
+    "percent": 16,
+    "on": "energy_and_fixed",
+    "cite": [
+      {
+        "source": "msedcl-duty-2016",
+        "page": 1,
+        "where": "Table A, residential: 16% of the consumption charges"
+      },
+      {
+        "source": "maharashtra-duty-act",
+        "page": 3,
+        "where": "Section 2(e): consumption charges include fixed charges"
+      }
+    ]
+  },
+  "solar": [
+    {
+      "kind": "net_metering",
+      "id": "maharashtra-2019-net-metering",
+      "name": "Net metering under the 2019 regulations",
+      "status": {
+        "state": "in_force"
+      },
+      "min_kw": null,
+      "max_kw": null,
+      "netting": {
+        "kind": "any_hour"
+      },
+      "year_end": {
+        "kind": "unknown",
+        "cite": [
+          {
+            "source": "merc-solar-2019",
+            "page": 12,
+            "where": "Regulation 11.4(c): bought at the generic tariff for the year"
+          }
+        ]
+      },
+      "notes": [],
+      "cite": [
+        {
+          "source": "merc-solar-2019",
+          "page": 12,
+          "where": "Regulation 11.4"
+        },
+        {
+          "source": "merc-order-2025",
+          "page": 571,
+          "where": "Paragraph 7.13.79: credits can be used at all hours"
+        }
+      ]
+    }
+  ],
+  "missing": [
+    {
+      "item": "Year-end payment for unused solar units in 2026-27",
+      "why": "Only a draft of the regulator's order for this year was found on its site.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": []
+    },
+    {
+      "item": "Fuel adjustment charge",
+      "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": []
+    }
+  ]
+}

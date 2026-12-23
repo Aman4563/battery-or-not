@@ -1,0 +1,225 @@
+{
+  "id": "bihar-ds2",
+  "state": "Bihar",
+  "supplier": "South and North Bihar Power Distribution Companies",
+  "covers": "Urban homes on demand-based supply, DS-II, with a smart meter",
+  "valid_from": "2026-04-01",
+  "valid_to": "2027-03-31",
+  "status": {
+    "state": "in_force"
+  },
+  "zones": [
+    {
+      "id": "off_peak",
+      "periods": [
+        {
+          "start": "09:00",
+          "end": "17:00"
+        }
+      ]
+    },
+    {
+      "id": "peak",
+      "periods": [
+        {
+          "start": "17:00",
+          "end": "23:00"
+        }
+      ]
+    },
+    {
+      "id": "normal",
+      "periods": [
+        {
+          "start": "23:00",
+          "end": "24:00"
+        },
+        {
+          "start": "00:00",
+          "end": "09:00"
+        }
+      ]
+    }
+  ],
+  "units": {
+    "each_slab": [
+      {
+        "up_to": null,
+        "rate": "7.42"
+      }
+    ],
+    "cite": [
+      {
+        "source": "berc-order-2026",
+        "page": 67,
+        "where": "DS-II table"
+      }
+    ]
+  },
+  "time_of_day": {
+    "kind": "percent",
+    "percent": {
+      "off_peak": 80,
+      "peak": 110,
+      "normal": 100
+    },
+    "phases": "any",
+    "above_units": null,
+    "who": "Every home with a smart meter, and every home with a contract demand above 10 kW",
+    "cite": [
+      {
+        "source": "berc-order-2026",
+        "page": 77,
+        "where": "Condition 13, other categories"
+      },
+      {
+        "source": "berc-order-2026",
+        "page": 56,
+        "where": "LT consumers, other categories"
+      }
+    ]
+  },
+  "per_unit": [
+    {
+      "label": "Prepaid smart meter rebate",
+      "rate": "-0.25",
+      "only": "prepaid",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 75,
+          "where": "Condition 6"
+        }
+      ]
+    }
+  ],
+  "fixed": {
+    "kind": "by_demand",
+    "per_kw": "80",
+    "least_percent_of_contract": 75,
+    "excess_above_percent_of_contract": 105,
+    "excess_multiplier": 2,
+    "cite": [
+      {
+        "source": "berc-order-2026",
+        "page": 67,
+        "where": "DS-II table and notes"
+      },
+      {
+        "source": "berc-order-2026",
+        "page": 74,
+        "where": "Condition 1"
+      }
+    ]
+  },
+  "meter_rent": [],
+  "duty": null,
+  "solar": [
+    {
+      "kind": "net_metering",
+      "id": "bihar-2018-net-metering",
+      "name": "Net metering under the 2018 regulations",
+      "status": {
+        "state": "in_force"
+      },
+      "min_kw": null,
+      "max_kw": null,
+      "netting": {
+        "kind": "same_zone",
+        "rest_counts_as": "off_peak"
+      },
+      "year_end": {
+        "kind": "lapses",
+        "cite": [
+          {
+            "source": "berc-solar-2018",
+            "page": 6,
+            "where": "Clause 8.1, second proviso"
+          }
+        ]
+      },
+      "notes": [
+        "A draft amendment of October 2026 would pay for unused units at the end of the year. It was not in force when this was read."
+      ],
+      "cite": [
+        {
+          "source": "berc-solar-2018",
+          "page": 6,
+          "where": "Clause 8.1"
+        }
+      ]
+    }
+  ],
+  "missing": [
+    {
+      "item": "State subsidy in 2026-27",
+      "why": "The first 125 units a month are free. The rate paid above that was found only for 2025-26, on slabs that no longer exist. The subsidy decides what a saved unit is worth.",
+      "could_change_answer": true,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "bihar-subsidy-faq",
+          "page": 2,
+          "where": "Table for 2025-26"
+        }
+      ]
+    },
+    {
+      "item": "Electricity duty",
+      "why": "No official page with the current rate was found.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "bihar-subsidy-faq",
+          "page": 1,
+          "where": "Answer 2 says that duty is charged"
+        }
+      ]
+    },
+    {
+      "item": "Fuel and power purchase cost adjustment",
+      "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 74,
+          "where": "Condition 3"
+        }
+      ]
+    },
+    {
+      "item": "Rebates for paying early or online",
+      "why": "They depend on how the bill is paid: 1.5% and 1% of the bill. Prepaid homes don't get them.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 74,
+          "where": "Condition 4"
+        },
+        {
+          "source": "berc-order-2026",
+          "page": 75,
+          "where": "Condition 5"
+        }
+      ]
+    },
+    {
+      "item": "Lower fixed charge after long power cuts",
+      "why": "It depends on the hours of supply: below 21 hours a day, the charge is reduced in proportion.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 74,
+          "where": "Condition 2"
+        }
+      ]
+    }
+  ]
+}
