@@ -315,7 +315,7 @@ class Planner:
         self._steps: list[Step] = []
         self._meter = _Meter(setting.tariff)
         self._seen = 0
-        self._bank = Bank()
+        self.bank = Bank()
         self._had_surplus = False
         self._day: _Day | None = None
 
@@ -367,9 +367,9 @@ class Planner:
         if self._month and month != self._month:
             home, tariff, choices = self.setting.home, self.setting.tariff, self.setting.choices
             readings = read_meter(self._steps, tariff)
-            closed = bill(readings, home, tariff, self._bank, choices)
+            closed = bill(readings, home, tariff, self.bank, choices)
             self._had_surplus = closed.bank.wh > 0
-            self._bank = Bank() if self._month.month == 3 else closed.bank
+            self.bank = Bank() if self._month.month == 3 else closed.bank
             self._steps, self._meter = [], _Meter(tariff)
             self._day = None
         self._month = month
@@ -385,7 +385,7 @@ class Planner:
         return Worth(lowest * self.setting.battery.out_of / 1000, units)
 
     def _carried(self) -> Carried:
-        return Carried(Lin(const=self._bank.wh / 1000), Lin(const=self._bank.paise / 100))
+        return Carried(Lin(const=self.bank.wh / 1000), Lin(const=self.bank.paise / 100))
 
     def _now(self, view: View) -> tuple[Ahead, list[CarStay]]:
         now = Ahead(view.now, view.minutes, view.load_wh / 1000, view.solar_wh / 1000)

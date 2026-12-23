@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
-from batteryornot.bill import Home
+from batteryornot.bill import Bank, Home, bill
 from batteryornot.home import Battery, HomeYear, Session
+from batteryornot.meter import Step, read_meter
 from batteryornot.planner import (
     MONTH_PLAN,
     NEXT_36_HOURS,
@@ -229,3 +230,29 @@ def test_no_claim_without_a_finished_solve_to_the_end_of_the_month() -> None:
     assert PeriodPlan(done, reaches_end=False, picked={}).claim is None
     assert PeriodPlan(stopped, reaches_end=True, picked={}).claim is None
     assert stopped.gap == 10
+
+
+@pytest.mark.parametrize(
+    ("scheme", "tariff_id"),
+    [
+        ("maharashtra-2019-net-metering", "maharashtra-lt1b"),
+        ("kerala-2025-net-billing", "kerala-lt1"),
+    ],
+)
+@pytest.mark.parametrize("month", [6, 3])
+def test_the_planner_keeps_its_own_bank_like_the_bill(
+    tariff_id: str, scheme: str, month: int
+) -> None:
+    here = setting(tariff_id, scheme)
+    home = replace(days_of(6, days=32), cars=(), start=datetime(2026 + (month == 3), month, 1))
+    home = replace(
+        home, load=tuple(wh // 4 for wh in home.load), sun=tuple(2 * s for s in home.sun)
+    )
+    planner = Planner(here, SameAsYesterday())
+    last = (30 if month == 6 else 31) * 24
+
+    run = simulate(home, BATTERY, 3000, From(last // 24, planner))
+    steps = [Step(s.start, 60, s.imported_wh, s.exported_wh, s.solar_wh) for s in run.steps[:last]]
+    closed = bill(read_meter(steps, here.tariff), here.home, here.tariff).bank
+    assert closed != Bank()
+    assert planner.bank == (closed if month == 6 else Bank())
