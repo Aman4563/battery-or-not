@@ -221,13 +221,23 @@ def test_limits_match_a_second_reading() -> None:
         for s in t.load(i).solar
     }
     assert found == {
-        "kerala-2025-net-metering": ("2026-01-01", 1, 20, None, False, None),
+        "kerala-2025-net-metering": ("2026-01-01", 1, 20, None, True, None),
         "kerala-2025-net-billing": ("2026-01-01", 1, 1000, None, True, None),
-        "kerala-2020-net-metering": ("2020-06-05", None, 20, 5, False, 20),
+        "kerala-2020-net-metering": ("2020-06-05", 1, 20, 5, False, 20),
         "bihar-2018-same-zone": ("2018-04-03", 1, None, None, True, None),
         "bihar-2018-any-hour": ("2018-04-03", 1, None, None, True, None),
         "maharashtra-2019-net-metering": ("2019-12-30", 1, None, None, True, None),
     }
+
+
+def test_only_kerala_2025_net_metering_keeps_earlier_plants_of_any_size() -> None:
+    kept = [s.id for i in IDS for s in t.load(i).solar if s.limits.earlier_plants_stay]
+    assert kept == ["kerala-2025-net-metering"]
+
+
+def test_only_bihar_bills_every_home_by_time_of_day() -> None:
+    changes = {i: t.load(i).time_of_day for i in IDS}
+    assert [i for i, change in changes.items() if change and change.required] == ["bihar-ds2"]
 
 
 def test_missing_items() -> None:
@@ -268,14 +278,16 @@ PAGES = {
     "kerala-lt1: duty": "kseb-duty None",
     "kerala-lt1: solar[0]": "kserc-solar-2025 39, kserc-solar-2025 40, kserc-solar-2025 18, "
     "kserc-solar-2025 15, kserc-solar-2025 41",
-    "kerala-lt1: solar[0].limits": "kserc-solar-2025 18, kserc-solar-2025 2",
+    "kerala-lt1: solar[0].limits": "kserc-solar-2025 18, kserc-solar-2025 19, "
+    "kserc-solar-2025 18, kserc-solar-2025 2",
     "kerala-lt1: solar[0].year_end": "kserc-solar-2025 41",
     "kerala-lt1: solar[0].grid_support": "kserc-solar-2025 42, kserc-solar-2025 41",
     "kerala-lt1: solar[1]": "kserc-solar-2025 43, kserc-solar-2025 19",
     "kerala-lt1: solar[1].limits": "kserc-solar-2025 19, kserc-solar-2025 2",
     "kerala-lt1: solar[1].peak": "kserc-solar-2025 43, kserc-solar-2025 15",
     "kerala-lt1: solar[2]": "kserc-solar-2020 31, kserc-solar-2020 32, kserc-order-2024 119",
-    "kerala-lt1: solar[2].limits": "kserc-solar-2020 23, kserc-solar-2020 31, kserc-solar-2020 1",
+    "kerala-lt1: solar[2].limits": "kserc-solar-2020 22, kserc-solar-2020 23, "
+    "kserc-solar-2020 31, kserc-solar-2020 1",
     "kerala-lt1: solar[2].year_end": "kserc-solar-2020 33",
     "kerala-lt1: solar[2].year_end.last": "kserc-year-end-2026 32",
     "maharashtra-lt1b: units": "merc-order-2026 95, merc-order-2025 583",
@@ -454,6 +466,10 @@ BAD: list[tuple[Change, str]] = [
     (lambda d: d["time_of_day"]["percent"].update(peak=9000), "less than or equal"),
     (lambda d: d["solar"][0]["netting"]["into_bank"].update(peak=9000), "less than or equal"),
     (lambda d: d["solar"][0]["netting"]["use_order"].append("solar"), "every zone needs"),
+    (
+        lambda d: d["solar"][0]["netting"]["zones"][0]["periods"][0].update(end="17:30"),
+        "gap or overlap",
+    ),
     (lambda d: d["solar"][0]["limits"].update(min_kw=30), "above the smallest"),
     (lambda d: d["solar"][0]["limits"].update(min_kw=-1), "above the smallest"),
     (lambda d: d["solar"][0]["grid_support"]["rates"].reverse(), "only the last slab"),

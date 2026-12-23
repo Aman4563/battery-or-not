@@ -294,13 +294,24 @@
         "min_kw": 1,
         "max_kw": 20,
         "max_kw_single_phase": null,
-        "within_load": false,
+        "within_load": true,
         "max_load_kw": null,
+        "earlier_plants_stay": true,
         "cite": [
           {
             "source": "kserc-solar-2025",
             "page": 18,
             "where": "Regulations 6.1 and 6.3"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 19,
+            "where": "Regulation 6.6: not above the connected load"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 18,
+            "where": "Regulation 6.2: earlier plants continue"
           },
           {
             "source": "kserc-solar-2025",
@@ -573,12 +584,17 @@
       },
       "limits": {
         "starts": "2020-06-05",
-        "min_kw": null,
+        "min_kw": 1,
         "max_kw": 20,
         "max_kw_single_phase": 5,
         "within_load": false,
         "max_load_kw": 20,
         "cite": [
+          {
+            "source": "kserc-solar-2020",
+            "page": 22,
+            "where": "Regulation 13(2)(a): not less than 1 kW"
+          },
           {
             "source": "kserc-solar-2020",
             "page": 23,

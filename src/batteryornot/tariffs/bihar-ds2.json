@@ -64,6 +64,7 @@
       "normal": 100
     },
     "phases": "any",
+    "required": true,
     "above_units": null,
     "who": "Every home with a smart meter, and every home with a contract demand above 10 kW",
     "cite": [

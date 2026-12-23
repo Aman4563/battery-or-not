@@ -177,6 +177,8 @@ class TimeOfDay(Model):
     percent: dict[str, Annotated[int, Field(ge=1, le=300)]] = {}
     per_unit: dict[str, UnitChange] = {}
     phases: Literal["any", "three_phase"]
+    required: bool = False
+    """Whether every home on this tariff is billed by time of day."""
     above_units: int | None
     """Applies only in a month with more units than this."""
     who: str
@@ -395,6 +397,8 @@ class Limits(Model):
     within_load: bool
     """Whether the plant may not be larger than the connected or contracted load."""
     max_load_kw: int | None
+    earlier_plants_stay: bool = False
+    """Whether plants from before these rules stay on them whatever their size."""
     cite: Cites
 
     @model_validator(mode="after")
