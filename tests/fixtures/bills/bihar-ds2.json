@@ -288,5 +288,69 @@
   "total": "440.34",
   "bank_after_wh": 0,
   "credit_after": "0"
+ },
+ {
+  "name": "Any hour, too few units: peak use first",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "bihar-2018-any-hour"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 20,
+   "17:00": 100,
+   "23:00": 60
+  },
+  "exported": {
+   "09:00": 100
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "80 left over cancels 80 of the 100 peak; 20 x 8.162 = 163.24; 60 x 7.42 = 445.20; demand 240",
+  "lines": [
+   "163.24",
+   "445.20",
+   "240.00"
+  ],
+  "total": "848.44",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home, cheap hours first",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 3,
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "bihar-2018-any-hour"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 20,
+   "17:00": 100,
+   "23:00": 60
+  },
+  "exported": {
+   "09:00": 100
+  },
+  "choices": {
+   "cancel_first": "cheap"
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "80 left over cancels 60 normal and 20 peak; 80 x 8.162 = 652.96; demand 240",
+  "lines": [
+   "652.96",
+   "240.00"
+  ],
+  "total": "892.96",
+  "bank_after_wh": 0,
+  "credit_after": "0"
  }
 ]

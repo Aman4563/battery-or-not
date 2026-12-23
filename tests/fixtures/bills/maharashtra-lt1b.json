@@ -241,5 +241,103 @@
   "total": "150.80",
   "bank_after_wh": 50000,
   "credit_after": "0"
+ },
+ {
+  "name": "12 kW solar home: grid support charge",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 12,
+   "on_time_of_day": true,
+   "solar_kw": 12,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 300,
+   "00:00": 150
+  },
+  "exported": {
+   "09:00": 400
+  },
+  "generated": 1000,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "350 left over; 450 - 350 = 100; 100 x 3.96 = 396.00; wheeling 160; fixed 435 + 215 = 650; 16% of 1206 = 192.96; made 1000 x 1.96 = 1960.00",
+  "lines": [
+   "396.00",
+   "160.00",
+   "435.00",
+   "215.00",
+   "192.96",
+   "1960.00"
+  ],
+  "total": "3358.96",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home before that charge starts: 12% of exports kept",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 12,
+   "on_time_of_day": true,
+   "solar_kw": 12,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 300,
+   "00:00": 150
+  },
+  "exported": {
+   "09:00": 400
+  },
+  "generated": 1000,
+  "choices": {
+   "grid_support": "not_yet"
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "400 - 48 = 352; 302 left over; 450 - 302 = 148; 396.00 + 48 x 10.80 = 518.40; wheeling 236.80; fixed 650; 16% of 1801.20 = 288.19",
+  "lines": [
+   "396.00",
+   "518.40",
+   "236.80",
+   "435.00",
+   "215.00",
+   "288.19"
+  ],
+  "total": "2089.39",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "12 kW load, single phase: no extra fixed charge",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 12
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 100
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "As 100 units: 396.00; wheeling 160; fixed 130; duty 109.76",
+  "lines": [
+   "396.00",
+   "160.00",
+   "130.00",
+   "109.76"
+  ],
+  "total": "795.76",
+  "bank_after_wh": 0,
+  "credit_after": "0"
  }
 ]

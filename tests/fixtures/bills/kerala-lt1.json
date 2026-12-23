@@ -368,18 +368,19 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "300 - 260 = 40; 40 x 3.35 = 134.00; fixed 50; rents 6, 10 and 30; duty 13.40",
+  "working": "Uses 300 + 360 - 260 = 400, so fixed 260. 300 - 260 = 40; 40 x 3.35 = 134.00; rents 6, 10 and 30; duty 13.40",
   "lines": [
    "134.00",
-   "50.00",
+   "260.00",
    "6.00",
    "10.00",
    "30.00",
    "13.40"
   ],
-  "total": "243.40",
+  "total": "453.40",
   "bank_after_wh": 0,
-  "credit_after": "0"
+  "credit_after": "0",
+  "generated": 360
  },
  {
   "name": "2020 rules: more out than in, 60 carried forward",
@@ -398,16 +399,17 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "260 - 200 = 60 banked; fixed 50; rents 46",
+  "working": "Uses 200 + 300 - 260 = 240, so fixed 160. 260 - 200 = 60 banked; rents 46",
   "lines": [
-   "50.00",
+   "160.00",
    "6.00",
    "10.00",
    "30.00"
   ],
-  "total": "96.00",
+  "total": "206.00",
   "bank_after_wh": 60000,
-  "credit_after": "0"
+  "credit_after": "0",
+  "generated": 300
  },
  {
   "name": "2020 rules: 60 brought forward",
@@ -426,18 +428,19 @@
   "peak_kw": 1,
   "bank_wh": 60000,
   "credit": "0",
-  "working": "120 - 50 - 60 = 10; 10 x 3.35 = 33.50; fixed 50; rents 46; duty 3.35",
+  "working": "Uses 120 + 100 - 50 = 170, so fixed 140. 120 - 50 - 60 = 10; 10 x 3.35 = 33.50; rents 46; duty 3.35",
   "lines": [
    "33.50",
-   "50.00",
+   "140.00",
    "6.00",
    "10.00",
    "30.00",
    "3.35"
   ],
-  "total": "132.85",
+  "total": "222.85",
   "bank_after_wh": 0,
-  "credit_after": "0"
+  "credit_after": "0",
+  "generated": 100
  },
  {
   "name": "2025 rules: banked units shrink on the way out",
@@ -458,18 +461,19 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "solar 250 - 20 = 230 banked at 1.0. Off-peak 90 needs 90 / 0.85 = 105.883, leaving 124.117. Peak gets 124.117 x 0.75 = 93.087, leaving 6.913 to bill. 6.913 x 3.35 = 23.16; fixed 50; rents 46; duty 2.32",
+  "working": "Uses 210 + 300 - 250 = 260, so fixed 220. Solar 250 - 20 = 230 banked at 1.0. Off-peak 90 needs 90 / 0.85 = 105.883, leaving 124.117. Peak gets 124.117 x 0.75 = 93.087, leaving 6.913 to bill. 6.913 x 3.35 = 23.16; rents 46; duty 2.32",
   "lines": [
    "23.16",
-   "50.00",
+   "220.00",
    "6.00",
    "10.00",
    "30.00",
    "2.32"
   ],
-  "total": "121.48",
+  "total": "291.48",
   "bank_after_wh": 0,
-  "credit_after": "0"
+  "credit_after": "0",
+  "generated": 300
  },
  {
   "name": "2025 rules: surplus pays the charges, then 2% is taken",
@@ -490,17 +494,18 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "380 banked; off-peak uses 105.883, peak uses 100 / 0.75 = 133.334, leaving 140.783. Charges 50 + 46 = 96. 96 / 2.79 = 34.409 units, leaving 106.374. 2% of that is 2.127, leaving 104.247",
+  "working": "Uses 210 + 450 - 400 = 260, so fixed 220. 380 banked; off-peak uses 105.883, peak uses 100 / 0.75 = 133.334, leaving 140.783. Charges 220 + 46 = 266. 266 / 2.79 = 95.341 units, leaving 45.442. 2% of that is 0.909, leaving 44.533",
   "lines": [
-   "50.00",
+   "220.00",
    "6.00",
    "10.00",
    "30.00",
-   "-96.00"
+   "-266.00"
   ],
   "total": "0.00",
-  "bank_after_wh": 104247,
-  "credit_after": "0"
+  "bank_after_wh": 44533,
+  "credit_after": "0",
+  "generated": 450
  },
  {
   "name": "2025 rules, 2 kW plant: no scaling",
@@ -521,18 +526,19 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "180 banked; off-peak 90 leaves 90; peak 100 - 90 = 10 to bill; 33.50; fixed 50; rents 46; duty 3.35",
+  "working": "Uses 210 + 250 - 200 = 260, so fixed 220. 180 banked; off-peak 90 leaves 90; peak 100 - 90 = 10 to bill; 33.50; rents 46; duty 3.35",
   "lines": [
    "33.50",
-   "50.00",
+   "220.00",
    "6.00",
    "10.00",
    "30.00",
    "3.35"
   ],
-  "total": "132.85",
+  "total": "302.85",
   "bank_after_wh": 0,
-  "credit_after": "0"
+  "credit_after": "0",
+  "generated": 250
  },
  {
   "name": "2025 rules: peak exports are banked at 1.33",
@@ -551,17 +557,18 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "50 x 1.33 = 66.5 banked; solar use takes 20, leaving 46.5. Charges 96 need 34.409, leaving 12.091; 2% is 0.242, leaving 11.849",
+  "working": "Uses 20 + 100 - 50 = 70, so fixed 85. 50 x 1.33 = 66.5 banked; solar use takes 20, leaving 46.5. Charges 85 + 46 = 131. 46.5 x 2.79 = 129.735, so 129.74 is paid and nothing is left",
   "lines": [
-   "50.00",
+   "85.00",
    "6.00",
    "10.00",
    "30.00",
-   "-96.00"
+   "-129.74"
   ],
-  "total": "0.00",
-  "bank_after_wh": 11849,
-  "credit_after": "0"
+  "total": "1.26",
+  "bank_after_wh": 0,
+  "credit_after": "0",
+  "generated": 100
  },
  {
   "name": "Net billing: peak exports earn 1.5 times",
@@ -581,10 +588,10 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "260 x 6.75 = 1755.00; fixed 220; rents 46; duty 175.50; out 150 x 3.07 = 460.50 and 10 x 4.605 = 46.05",
+  "working": "Uses 260 + 240 - 160 = 340, so fixed 240. 260 x 6.75 = 1755.00; rents 46; duty 175.50; out 150 x 3.07 = 460.50 and 10 x 4.605 = 46.05",
   "lines": [
    "1755.00",
-   "220.00",
+   "240.00",
    "6.00",
    "10.00",
    "30.00",
@@ -592,9 +599,10 @@
    "-460.50",
    "-46.05"
   ],
-  "total": "1689.95",
+  "total": "1709.95",
   "bank_after_wh": 0,
-  "credit_after": "0"
+  "credit_after": "0",
+  "generated": 240
  },
  {
   "name": "Net billing: credit carried to the next bill",
@@ -613,10 +621,10 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "134.00 + 50 + 46 + 13.40 = 243.40; out 200 x 3.07 = 614.00; credit 370.60",
+  "working": "Uses 40 + 250 - 200 = 90, so fixed 85. 134.00 + 85 + 46 + 13.40 = 278.40; out 200 x 3.07 = 614.00; credit 335.60",
   "lines": [
    "134.00",
-   "50.00",
+   "85.00",
    "6.00",
    "10.00",
    "30.00",
@@ -625,7 +633,8 @@
   ],
   "total": "0.00",
   "bank_after_wh": 0,
-  "credit_after": "370.60"
+  "credit_after": "335.60",
+  "generated": 250
  },
  {
   "name": "Net billing: credit brought forward",
@@ -642,19 +651,20 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "100.00",
-  "working": "243.40 - 100.00",
+  "working": "Uses 40 + 100 - 0 = 140, so fixed 105. 134.00 + 105 + 46 + 13.40 = 298.40; less 100.00",
   "lines": [
    "134.00",
-   "50.00",
+   "105.00",
    "6.00",
    "10.00",
    "30.00",
    "13.40",
    "-100.00"
   ],
-  "total": "143.40",
+  "total": "198.40",
   "bank_after_wh": 0,
-  "credit_after": "0"
+  "credit_after": "0",
+  "generated": 100
  },
  {
   "name": "Net billing: the peak rate stops at 23:30",
@@ -675,10 +685,10 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "charges 243.40; out 130 x 3.07 = 399.10 and 20 x 4.605 = 92.10; credit 491.20 - 243.40 = 247.80",
+  "working": "Uses 40 + 200 - 150 = 90, so fixed 85. Charges 278.40; out 130 x 3.07 = 399.10 and 20 x 4.605 = 92.10; credit 491.20 - 278.40 = 212.80",
   "lines": [
    "134.00",
-   "50.00",
+   "85.00",
    "6.00",
    "10.00",
    "30.00",
@@ -688,7 +698,8 @@
   ],
   "total": "0.00",
   "bank_after_wh": 0,
-  "credit_after": "247.80"
+  "credit_after": "212.80",
+  "generated": 200
  },
  {
   "name": "2020 rules, three phase: no time-of-day prices",
@@ -708,16 +719,331 @@
   "peak_kw": 1,
   "bank_wh": 0,
   "credit": "0",
-  "working": "500 - 100 = 400; 400 x 7.95 = 3180.00; fixed 260; rents 15, 20 and 35; duty 318",
+  "working": "Uses 500 + 300 - 100 = 700, so fixed 310. 500 - 100 = 400; 400 x 7.95 = 3180.00; rents 15, 20 and 35; duty 318",
   "lines": [
    "3180.00",
-   "260.00",
+   "310.00",
    "15.00",
    "20.00",
    "35.00",
    "318.00"
   ],
-  "total": "3828.00",
+  "total": "3878.00",
+  "bank_after_wh": 0,
+  "credit_after": "0",
+  "generated": 300
+ },
+ {
+  "name": "2025 rules, three phase with time-of-day prices",
+  "home": {
+   "phase": "three_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 100,
+   "08:00": 20,
+   "18:00": 300,
+   "22:00": 100,
+   "23:30": 80
+  },
+  "exported": {
+   "08:00": 220
+  },
+  "generated": 300,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 600 + 300 - 220 = 680, so fixed 310. 200 banked x 0.85 = 170 for off-peak use of 180. It cancels the dear 80 after 23:30 first, then 90 of the 100 after 06:00. Billed 10 + 300 + 100 = 410 at 8.25: 10 x 90% = 74.25; 300 x 125% = 3093.75; 100 = 825.00; together 3993.00; rents 70; duty 399.30",
+  "lines": [
+   "74.25",
+   "3093.75",
+   "825.00",
+   "310.00",
+   "15.00",
+   "20.00",
+   "35.00",
+   "399.30"
+  ],
+  "total": "4772.30",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home, cheap hours first",
+  "home": {
+   "phase": "three_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 100,
+   "08:00": 20,
+   "18:00": 300,
+   "22:00": 100,
+   "23:30": 80
+  },
+  "exported": {
+   "08:00": 220
+  },
+  "generated": 300,
+  "choices": {
+   "cancel_first": "cheap"
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 600 + 300 - 220 = 680, so fixed 310. 200 banked x 0.85 = 170 for off-peak use of 180. It cancels the cheap 100 after 06:00 first, then 70 of the 80. Billed 300 x 8.25 x 125% = 3093.75; 110 x 8.25 = 907.50; together 4001.25; rents 70; duty 400.13",
+  "lines": [
+   "3093.75",
+   "907.50",
+   "310.00",
+   "15.00",
+   "20.00",
+   "35.00",
+   "400.13"
+  ],
+  "total": "4781.38",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "2025 rules, three phase: evening use before late use",
+  "home": {
+   "phase": "three_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "18:00": 200,
+   "22:00": 150
+  },
+  "exported": {
+   "08:00": 120
+  },
+  "generated": 150,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 350 + 150 - 120 = 380, so fixed 260. 120 x 0.75 = 90 cancels 90 of the 200 before 22:00. Billed 260 at 6.75: 110 x 125% = 928.13; 150 = 1012.50; together 1940.63; rents 70; duty 194.06",
+  "lines": [
+   "928.13",
+   "1012.50",
+   "260.00",
+   "15.00",
+   "20.00",
+   "35.00",
+   "194.06"
+  ],
+  "total": "2464.69",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Fixed charge by connected load",
+  "home": {
+   "phase": "single_phase",
+   "contract_kw": 5,
+   "solar_kw": 3,
+   "scheme": "kerala-2020-net-metering",
+   "fixed_per_kw": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "18:00": 300
+  },
+  "exported": {
+   "08:00": 260
+  },
+  "generated": 360,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "40 x 3.35 = 134.00; fixed 5 x 47 = 235; rents 46; duty 13.40",
+  "lines": [
+   "134.00",
+   "235.00",
+   "6.00",
+   "10.00",
+   "30.00",
+   "13.40"
+  ],
+  "total": "428.40",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "2025 rules, 12 kW plant: grid support charge",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 15,
+   "solar_kw": 12,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "08:00": 100,
+   "18:00": 500,
+   "23:30": 200
+  },
+  "exported": {
+   "08:00": 900
+  },
+  "generated": 1200,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 800 + 1200 - 900 = 1100, so fixed 310. 800 banked; off-peak 200 needs 235.295, leaving 564.705; peak gets 564.705 x 0.75 = 423.528, leaving 76.472. 50 x 3.35 = 167.50; 26.472 x 4.25 = 112.51; rents 70; duty 28.00. Banked units used outside solar hours 200 + 423.528 = 623.528: 300 x 0.50 = 150.00; 323.528 x 1.00 = 323.53",
+  "lines": [
+   "167.50",
+   "112.51",
+   "310.00",
+   "15.00",
+   "20.00",
+   "35.00",
+   "28.00",
+   "150.00",
+   "323.53"
+  ],
+  "total": "1161.54",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "2025 rules: no 2% in March",
+  "home": {
+   "phase": "single_phase",
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-03",
+  "imported": {
+   "08:00": 20,
+   "18:00": 100,
+   "23:30": 90
+  },
+  "exported": {
+   "08:00": 400
+  },
+  "generated": 450,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "As above, 45.442 left after the charges. The year-end payment comes first, so nothing is taken",
+  "lines": [
+   "220.00",
+   "6.00",
+   "10.00",
+   "30.00",
+   "-266.00"
+  ],
+  "total": "0.00",
+  "bank_after_wh": 45442,
+  "credit_after": "0"
+ },
+ {
+  "name": "2025 rules: solar from before the rules",
+  "home": {
+   "phase": "single_phase",
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-metering",
+   "earlier_solar": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "08:00": 20,
+   "18:00": 100,
+   "23:30": 90
+  },
+  "exported": {
+   "08:00": 400
+  },
+  "generated": 450,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "140.783 left. 266 / 3.08 = 86.364 units, leaving 54.419; 2% is 1.088, leaving 53.331",
+  "lines": [
+   "220.00",
+   "6.00",
+   "10.00",
+   "30.00",
+   "-266.00"
+  ],
+  "total": "0.00",
+  "bank_after_wh": 53331,
+  "credit_after": "0"
+ },
+ {
+  "name": "Net billing, three phase with time-of-day prices",
+  "home": {
+   "phase": "three_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-billing"
+  },
+  "month": "2026-06",
+  "imported": {
+   "18:00": 300
+  },
+  "exported": {
+   "08:00": 100
+  },
+  "generated": 150,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 300 + 150 - 100 = 350, so fixed 250. 300 x 6.75 x 125% = 2531.25; rents 70; duty 253.13; out 100 x 3.07 = 307.00",
+  "lines": [
+   "2531.25",
+   "250.00",
+   "15.00",
+   "20.00",
+   "35.00",
+   "253.13",
+   "-307.00"
+  ],
+  "total": "2797.38",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "Net billing: the peak rate starts at 18:00",
+  "home": {
+   "phase": "single_phase",
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-billing"
+  },
+  "month": "2026-06",
+  "imported": {
+   "08:00": 40
+  },
+  "exported": {
+   "08:00": 10,
+   "18:00": 20
+  },
+  "generated": 80,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 40 + 80 - 30 = 90, so fixed 85. 134.00 + 85 + 46 + 13.40 = 278.40; out 10 x 3.07 = 30.70 and 20 x 4.605 = 92.10",
+  "lines": [
+   "134.00",
+   "85.00",
+   "6.00",
+   "10.00",
+   "30.00",
+   "13.40",
+   "-30.70",
+   "-92.10"
+  ],
+  "total": "155.60",
   "bank_after_wh": 0,
   "credit_after": "0"
  }

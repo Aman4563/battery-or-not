@@ -5,8 +5,9 @@ Money is in whole paise and energy in whole Wh. Each line is rounded half up to 
 
 from calendar import monthrange
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
+from itertools import product
 from typing import Literal
 
 from batteryornot.meter import Readings, day_bounds
@@ -14,6 +15,8 @@ from batteryornot.tariff import (
     Cite,
     FixedByPhase,
     FixedByUnits,
+    GridSupport,
+    Missing,
     NetBilling,
     NetMetering,
     SameZone,
@@ -21,7 +24,7 @@ from batteryornot.tariff import (
     Tariff,
 )
 
-Kind = Literal["energy", "per_unit", "fixed", "rent", "duty", "solar"]
+Kind = Literal["energy", "per_unit", "fixed", "rent", "duty", "grid_support", "solar"]
 WH_RATE = 100_000
 """Wh times a rate, divided by this, is paise."""
 RATE = 100
@@ -48,12 +51,31 @@ class Home:
     urban: bool = False
     on_time_of_day: bool = False
     """Whether the supplier bills this home by time of day."""
+    fixed_per_kw: bool = False
+    """Whether a home with solar chose the fixed charge on its connected load, where it can."""
+    earlier_solar: bool = False
+    """Whether the home had solar before the rules of its scheme."""
 
     def __post_init__(self) -> None:
         if self.contract_w <= 0 or self.solar_w < 0:
             raise ValueError("loads and solar sizes must be positive")
         if bool(self.solar_w) != (self.scheme is not None):
             raise ValueError("a home with solar needs a scheme, and only a home with solar has one")
+
+
+@dataclass(frozen=True)
+class Choices:
+    """Which way to read the rules where the documents leave it open.
+
+    The defaults are the ways that are worse for a battery. An answer has to hold for all of them.
+    """
+
+    cancel_first: Literal["dear", "cheap"] = "dear"
+    """Which hours solar units cancel first, where a rule doesn't say."""
+    unknown_year_end: Literal["last_known", "nothing"] = "last_known"
+    """What unused units earn on 31 March, where this year's rate wasn't found."""
+    grid_support: Literal["billed", "not_yet"] = "billed"
+    """Whether a grid support charge that waits on a condition has started."""
 
 
 @dataclass(frozen=True)
@@ -84,7 +106,8 @@ class Bill:
     bank: Bank
     rule: Literal["in_force", "disputed", "unclear"]
     """The state of the solar rule used, or of the tariff for a home without solar."""
-    missing: tuple[str, ...]
+    missing: tuple[Missing, ...]
+    """What the tariff file leaves out, and whether it could change an answer for this home."""
 
     @property
     def total(self) -> int:
@@ -103,16 +126,70 @@ class YearBill:
         return sum(b.total for b in self.bills) + sum(line.paise for line in self.settlements)
 
 
-def scheme_of(home: Home, tariff: Tariff) -> NetMetering | NetBilling | None:
+def scheme_of(
+    home: Home, tariff: Tariff, month: date | None = None
+) -> NetMetering | NetBilling | None:
+    """The home's solar scheme. It is an error if the scheme isn't for this home or month."""
     if home.scheme is None:
         return None
-    for scheme in tariff.solar:
-        if scheme.id == home.scheme:
-            low, high = scheme.min_kw, scheme.max_kw
-            if (low and home.solar_w < low * 1000) or (high and home.solar_w > high * 1000):
-                raise ValueError(f"{scheme.id} does not allow a plant of {home.solar_w} W")
-            return scheme
-    raise ValueError(f"{tariff.id} has no solar scheme {home.scheme!r}")
+    scheme = next((s for s in tariff.solar if s.id == home.scheme), None)
+    if scheme is None:
+        raise ValueError(f"{tariff.id} has no solar scheme {home.scheme!r}")
+    if why := _outside(home, scheme, month):
+        raise ValueError(f"{scheme.id} {why}")
+    return scheme
+
+
+def _outside(home: Home, scheme: NetMetering | NetBilling, month: date | None) -> str | None:
+    rule, plant, load = scheme.limits, home.solar_w, home.contract_w
+    if month and month < rule.starts:
+        return f"starts on {rule.starts}"
+    if rule.min_kw and plant < rule.min_kw * 1000:
+        return f"needs a plant of at least {rule.min_kw} kW"
+    if rule.max_kw and plant > rule.max_kw * 1000:
+        return f"allows a plant of up to {rule.max_kw} kW"
+    most = rule.max_kw_single_phase
+    if most and home.phase == "single_phase" and plant > most * 1000:
+        return f"allows a plant of up to {most} kW on a single-phase supply"
+    if rule.within_load and plant > load:
+        return "does not allow a plant larger than the home's load"
+    if rule.max_load_kw and load > rule.max_load_kw * 1000:
+        return f"is for homes with a load of up to {rule.max_load_kw} kW"
+    return None
+
+
+def ways(home: Home, tariff: Tariff, month: date) -> tuple[tuple[Home, Choices], ...]:
+    """Every reading of the unsettled rules that could give this home a different bill.
+
+    An answer has to hold for all of them, or it depends on the reading.
+    """
+    own = scheme_of(home, tariff, month)
+    if own is None:
+        return ((home, Choices()),)
+    schemes = [own]
+    if own.status.state != "in_force":
+        schemes += [
+            s
+            for s in tariff.solar
+            if isinstance(s, NetMetering) and s != own and not _outside(home, s, month)
+        ]
+    found = []
+    for scheme in schemes:
+        order: tuple[Literal["dear", "cheap"], ...] = ("dear",)
+        end: tuple[Literal["last_known", "nothing"], ...] = ("last_known",)
+        support: tuple[Literal["billed", "not_yet"], ...] = ("billed",)
+        if isinstance(scheme, NetMetering):
+            if home.on_time_of_day and scheme.time_of_day and scheme.netting.kind != "same_zone":
+                order = ("dear", "cheap")
+            if scheme.year_end.kind == "unknown":
+                end = ("last_known", "nothing")
+            if (rule := _grid_support(home, scheme)) and rule.condition:
+                support = ("billed", "not_yet")
+        found += [
+            (replace(home, scheme=scheme.id), Choices(*choice))
+            for choice in product(order, end, support)
+        ]
+    return tuple(found)
 
 
 def _energy(kind: Kind, label: str, wh: int, rate: int, cite: tuple[Cite, ...]) -> Line:
@@ -139,15 +216,27 @@ def _cancel(
     return left, pool
 
 
+def _by_price(tariff: Tariff, choices: Choices) -> tuple[str, ...]:
+    """The parts of the day in the order that solar units cancel them, by their price."""
+    change = tariff.time_of_day
+    prices = {zone.id: 0 for zone in tariff.zones}
+    if change:
+        prices |= change.percent if change.kind == "percent" else change.per_unit
+    sign = -1 if choices.cancel_first == "dear" else 1
+    return tuple(sorted(prices, key=lambda zone: sign * prices[zone]))
+
+
 def net(
-    readings: Readings, home: Home, tariff: Tariff, scheme: NetMetering, bank: int
-) -> tuple[dict[str, int], int]:
-    """The units left to bill in each tariff zone, and the units banked."""
+    readings: Readings, home: Home, tariff: Tariff, scheme: NetMetering, bank: int, choices: Choices
+) -> tuple[dict[str, int], int, int]:
+    """The units left to bill in each tariff zone, the units banked, and the units that earlier or
+    left-over solar cancelled outside the solar hours.
+    """
     rule = scheme.netting
+    by_price = _by_price(tariff, choices)
     zones = rule.zones if isinstance(rule, Scaled) else tariff.zones
     into = {zone.id: 100 for zone in zones}
     out = dict(into)
-    order: tuple[str, ...]
     if isinstance(rule, Scaled):
         order = rule.use_order
         if home.solar_w > rule.unscaled_up_to_kw * 1000:
@@ -155,30 +244,35 @@ def net(
     elif isinstance(rule, SameZone):
         order = (rule.rest_counts_as,)
     else:
-        order = rule.cancel_order
+        order = by_price
+    exported_parts = readings.exported
+    support = _grid_support(home, scheme)
+    if support and support.until_then and choices.grid_support == "not_yet":
+        kept = support.until_then.percent_of_exports
+        exported_parts = tuple(wh - rounded(wh * kept, 100) for wh in exported_parts)
     imported = readings.by_zone(readings.imported, zones)
-    exported = readings.by_zone(readings.exported, zones)
+    exported = readings.by_zone(exported_parts, zones)
     need = {z: max(imported[z] - exported[z], 0) for z in imported}
     pool = bank + sum(max(exported[z] - imported[z], 0) * into[z] // 100 for z in imported)
     left, pool = _cancel(need, pool, order, out)
-    if zones is tariff.zones:
-        return left, pool
-    # The solar rule has its own hours. Share what is left over the parts of the day in
-    # proportion to use, so that time-of-day prices can still be applied.
-    parts = [0] * len(readings.imported)
+    used_later = sum(need[z] - left[z] for z in need if z != "solar")
+    if not isinstance(rule, Scaled):
+        return left, pool, used_later
+    # The solar rule has its own hours. Take what was cancelled in each of them from the parts of
+    # the day in order of price, so that time-of-day prices can still be applied.
+    units = dict.fromkeys(by_price, 0)
     for zone in zones:
-        inside = [
-            i
-            for i, start in enumerate(readings.bounds[:-1])
-            if any(p.start <= start < p.end for p in zone.periods)
-        ]
-        seen = 0
-        for i in inside:
-            before = seen
-            seen += readings.imported[i]
-            whole = imported[zone.id] or 1
-            parts[i] = left[zone.id] * seen // whole - left[zone.id] * before // whole
-    return readings.by_zone(tuple(parts), tariff.zones), pool
+        inside = tuple(
+            wh if any(p.start <= start < p.end for p in zone.periods) else 0
+            for start, wh in zip(readings.bounds, readings.imported, strict=False)
+        )
+        gone = imported[zone.id] - left[zone.id]
+        drawn = readings.by_zone(inside, tariff.zones)
+        for part in by_price:
+            taken = min(gone, drawn[part])
+            units[part] += drawn[part] - taken
+            gone -= taken
+    return units, pool, used_later
 
 
 def _unit_lines(units: dict[str, int], home: Home, tariff: Tariff, *, allowed: bool) -> list[Line]:
@@ -230,8 +324,16 @@ def _unit_lines(units: dict[str, int], home: Home, tariff: Tariff, *, allowed: b
 def _fixed_lines(total: int, readings: Readings, home: Home, tariff: Tariff) -> list[Line]:
     charge = tariff.fixed
     if isinstance(charge, FixedByUnits):
+        cite = charge.cite
+        if home.scheme and charge.solar:
+            cite = charge.solar.cite
+            if home.fixed_per_kw:
+                kw, rate = ceil(home.contract_w, 1000), charge.solar.or_per_kw
+                amount = rounded(kw * rate, RATE)
+                return [Line("fixed", "Fixed charge on load", kw, "kW", rate, amount, cite)]
+            total = readings.used
         row = next(r for r in charge.rows if r.up_to is None or total <= r.up_to * 1000)
-        return [_monthly("fixed", "Fixed charge", getattr(row, home.phase), charge.cite)]
+        return [_monthly("fixed", "Fixed charge", getattr(row, home.phase), cite)]
     if isinstance(charge, FixedByPhase):
         lines = [_monthly("fixed", "Fixed charge", getattr(charge, home.phase), charge.cite)]
         blocks = ceil(max(home.contract_w - 10_000, 0), 10_000)
@@ -261,22 +363,62 @@ def _fixed_lines(total: int, readings: Readings, home: Home, tariff: Tariff) -> 
     return [demand("Demand charge", ceil(billed, 100_000), charge.per_kw)]
 
 
-def bill(readings: Readings, home: Home, tariff: Tariff, bank: Bank | None = None) -> Bill:
+def _grid_support(home: Home, scheme: NetMetering) -> GridSupport | None:
+    rule = scheme.grid_support
+    if rule is None:
+        return None
+    size = home.solar_w if rule.size_of == "plant" else home.contract_w
+    return rule if size > rule.above_kw * 1000 else None
+
+
+def _grid_support_lines(units: int, rule: GridSupport) -> list[Line]:
+    lines, low = [], 0
+    for slab in rule.rates:
+        high = units if slab.up_to is None else min(units, slab.up_to * 1000)
+        if high > low:
+            label = f"Grid support charge, units above {low // 1000}"
+            lines.append(_energy("grid_support", label, high - low, slab.rate, rule.cite))
+            low = high
+    return lines
+
+
+def _missing(
+    home: Home, tariff: Tariff, scheme: NetMetering | NetBilling | None
+) -> tuple[Missing, ...]:
+    """The gaps in the tariff file that touch this home."""
+    net_metering = scheme if isinstance(scheme, NetMetering) else None
+    skip = set()
+    if net_metering is None or net_metering.year_end.kind != "unknown":
+        skip.add("year_end")
+    if net_metering is None or _grid_support(home, net_metering) is None:
+        skip.add("grid_support")
+    return tuple(gap for gap in tariff.missing if gap.about not in skip)
+
+
+def bill(
+    readings: Readings,
+    home: Home,
+    tariff: Tariff,
+    bank: Bank | None = None,
+    choices: Choices | None = None,
+) -> Bill:
     """The bill for one calendar month."""
-    bank = bank or Bank()
+    bank, choices = bank or Bank(), choices or Choices()
     days = monthrange(readings.month.year, readings.month.month)[1]
     last = readings.month.replace(day=days)
     if not (tariff.applies_on(readings.month) and tariff.applies_on(last)):
         raise ValueError(f"{tariff.id} does not cover {readings.month:%B %Y}")
     if readings.bounds != day_bounds(tariff):
         raise ValueError("these readings were taken for another tariff")
-    scheme = scheme_of(home, tariff)
+    scheme = scheme_of(home, tariff, readings.month)
     if scheme is None and (any(readings.exported) or bank != Bank()):
         raise ValueError("a home without a solar scheme can't export or bank units")
+    if isinstance(scheme, NetBilling) and bank.wh:
+        raise ValueError("a home on net billing banks money, not units")
 
-    banked = bank.wh
+    banked, used_later = bank.wh, 0
     if isinstance(scheme, NetMetering):
-        units, banked = net(readings, home, tariff, scheme, bank.wh)
+        units, banked, used_later = net(readings, home, tariff, scheme, bank.wh, choices)
     else:
         units = readings.by_zone(readings.imported, tariff.zones)
     total = sum(units.values())
@@ -302,13 +444,24 @@ def bill(readings: Readings, home: Home, tariff: Tariff, bank: Bank | None = Non
             amount = rounded(base * tariff.duty.percent, 100)
             lines.append(Line("duty", label, base, "paise", None, amount, tariff.duty.cite))
 
+    support = _grid_support(home, scheme) if isinstance(scheme, NetMetering) else None
+    if support and (support.condition is None or choices.grid_support == "billed"):
+        if support.units == "all_units_made":
+            if readings.generated is None:
+                raise ValueError("this bill needs the units that the solar plant made")
+            used_later = readings.generated
+        lines += _grid_support_lines(used_later, support)
+
     credit = bank.paise
     if isinstance(scheme, NetBilling):
         lines += _export_lines(readings, scheme)
     elif isinstance(scheme, NetMetering) and isinstance(scheme.netting, Scaled):
-        line, banked = _use_surplus(sum(line.paise for line in lines), banked, scheme)
-        banked -= rounded(banked * scheme.netting.monthly_charge_percent, 100)
-        lines += [line] if line else []
+        if scheme.netting.surplus_pays_charges:
+            line, banked = _use_surplus(sum(line.paise for line in lines), banked, home, scheme)
+            lines += [line] if line else []
+        # In March the year-end payment comes first, so nothing is carried to the next month.
+        if readings.month.month != 3:
+            banked -= rounded(banked * scheme.netting.monthly_charge_percent, 100)
     due = sum(line.paise for line in lines)
     used = min(credit, max(due, 0))
     if used and scheme:
@@ -325,7 +478,7 @@ def bill(readings: Readings, home: Home, tariff: Tariff, bank: Bank | None = Non
         billed_wh=total,
         bank=Bank(banked, credit),
         rule=scheme.status.state if scheme else tariff.status.state,
-        missing=tuple(gap.item for gap in tariff.missing),
+        missing=_missing(home, tariff, scheme),
     )
 
 
@@ -347,9 +500,18 @@ def _export_lines(readings: Readings, scheme: NetBilling) -> list[Line]:
     return lines
 
 
-def _use_surplus(charges: int, banked: int, scheme: NetMetering) -> tuple[Line | None, int]:
+def _surplus_rate(home: Home, scheme: NetMetering) -> int | None:
+    end = scheme.year_end
+    if home.earlier_solar and end.rate_for_earlier_homes is not None:
+        return end.rate_for_earlier_homes
+    return end.rate
+
+
+def _use_surplus(
+    charges: int, banked: int, home: Home, scheme: NetMetering
+) -> tuple[Line | None, int]:
     """Surplus units pay the month's charges, at the rate for unused units."""
-    rate = scheme.year_end.rate
+    rate = _surplus_rate(home, scheme)
     if not banked or not rate:
         return None, banked
     used = min(banked, ceil(charges * WH_RATE, rate))
@@ -358,26 +520,41 @@ def _use_surplus(charges: int, banked: int, scheme: NetMetering) -> tuple[Line |
     return Line("solar", label, used, "Wh", -rate, -value, scheme.cite), banked - used
 
 
-def settle(bank: Bank, home: Home, tariff: Tariff) -> tuple[Line, ...]:
+def settle(
+    bank: Bank, home: Home, tariff: Tariff, choices: Choices | None = None
+) -> tuple[Line, ...]:
     """What happens on 31 March to units and credit that were not used."""
+    choices = choices or Choices()
     scheme = scheme_of(home, tariff)
     lines = []
     if isinstance(scheme, NetMetering) and bank.wh:
         end = scheme.year_end
-        if end.rate is not None:
-            line = _energy("solar", "Unused units, paid", bank.wh, -end.rate, end.cite)
+        rate, label, cite = _surplus_rate(home, scheme), "Unused units, paid", end.cite
+        if end.last and choices.unknown_year_end == "last_known":
+            rate, cite = end.last.rate, end.last.cite
+            label = f"Unused units, paid at the rate for {end.last.year}"
+        if rate is not None:
+            lines.append(_energy("solar", label, bank.wh, -rate, cite))
         else:
             why = "lapsed" if end.kind == "lapses" else "rate not found, so not counted"
-            line = Line("solar", f"Unused units, {why}", bank.wh, "Wh", None, 0, end.cite)
-        lines.append(line)
+            lines.append(Line("solar", f"Unused units, {why}", bank.wh, "Wh", None, 0, cite))
     if scheme and bank.paise:
         label = "Unused credit, paid"
         lines.append(Line("solar", label, bank.paise, "paise", None, -bank.paise, scheme.cite))
     return tuple(lines)
 
 
-def year(months: Iterable[Readings], home: Home, tariff: Tariff) -> YearBill:
-    """Consecutive months in order. The bank is settled after each March."""
+def year(
+    months: Iterable[Readings],
+    home: Home,
+    tariffs: Tariff | Iterable[Tariff],
+    choices: Choices | None = None,
+) -> YearBill:
+    """Consecutive months in order. The bank is settled after each March.
+
+    Give one tariff for each period if the months cross a change of tariff.
+    """
+    known = (tariffs,) if isinstance(tariffs, Tariff) else tuple(tariffs)
     bank, bills, settlements = Bank(), list[Bill](), list[Line]()
     for readings in months:
         if bills:
@@ -385,10 +562,13 @@ def year(months: Iterable[Readings], home: Home, tariff: Tariff) -> YearBill:
             due = next_month(after)
             if readings.month != due:
                 raise ValueError(f"expected {due:%B %Y}, found {readings.month:%B %Y}")
-        bills.append(bill(readings, home, tariff, bank))
+        fitting = [tariff for tariff in known if tariff.applies_on(readings.month)]
+        if len(fitting) != 1:
+            raise ValueError(f"{len(fitting)} tariffs cover {readings.month:%B %Y}, not one")
+        bills.append(bill(readings, home, fitting[0], bank, choices))
         bank = bills[-1].bank
         if readings.month.month == 3:
-            settlements += settle(bank, home, tariff)
+            settlements += settle(bank, home, fitting[0], choices)
             bank = Bank()
     return YearBill(tuple(bills), tuple(settlements), bank)
 

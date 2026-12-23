@@ -17,6 +17,8 @@ class Step:
     minutes: int
     imported: int
     exported: int
+    generated: int | None = None
+    """What the solar plant made. None if it wasn't measured."""
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,8 @@ class Readings:
     exported: tuple[int, ...]
     peak_w: int
     """The highest average draw over one step. Longer steps hide short peaks."""
+    generated: int | None = None
+    """What the solar plant made in the month. None if it wasn't measured."""
 
     def __post_init__(self) -> None:
         parts = len(self.bounds) - 1
@@ -40,6 +44,15 @@ class Readings:
             raise ValueError("one amount is needed for each part of the day")
         if min(*self.imported, *self.exported, self.peak_w) < 0:
             raise ValueError("readings can't be negative")
+        if self.generated is not None and (self.generated < 0 or self.used < 0):
+            raise ValueError("a home can't send out more than it takes in and makes")
+
+    @property
+    def used(self) -> int:
+        """Everything the home used, from the grid or its own plant. Battery losses count as use."""
+        if self.generated is None:
+            raise ValueError("this bill needs the units that the solar plant made")
+        return sum(self.imported) + self.generated - sum(self.exported)
 
     def by_zone(self, amounts: tuple[int, ...], zones: tuple[Zone, ...]) -> dict[str, int]:
         return {
@@ -79,6 +92,9 @@ def read_meter(steps: Iterable[Step], tariff: Tariff) -> Readings:
     bounds = day_bounds(tariff)
     imported, exported = [0] * (len(bounds) - 1), [0] * (len(bounds) - 1)
     peak = 0
+    made = [step.generated for step in ordered if step.generated is not None]
+    if made and (len(made) != len(ordered) or min(made) < 0):
+        raise ValueError("give what the solar plant made for every step, or for none")
     for step in ordered:
         if step.start != at:
             raise ValueError(f"expected a step at {at}, found {step.start}")
@@ -98,4 +114,6 @@ def read_meter(steps: Iterable[Step], tariff: Tariff) -> Readings:
         peak = max(peak, (step.imported * 120 + step.minutes) // (2 * step.minutes))
     if at != end:
         raise ValueError(f"the month ends at {end}, but the steps end at {at}")
-    return Readings(month.date(), bounds, tuple(imported), tuple(exported), peak)
+    return Readings(
+        month.date(), bounds, tuple(imported), tuple(exported), peak, sum(made) if made else None
+    )
