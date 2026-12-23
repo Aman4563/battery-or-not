@@ -1,0 +1,289 @@
+{
+  "id": "maharashtra-lt1b",
+  "state": "Maharashtra",
+  "supplier": "Maharashtra State Electricity Distribution Company",
+  "covers": "Homes on low tension supply, LT I (B)",
+  "valid_from": "2026-04-01",
+  "valid_to": "2027-03-31",
+  "status": {
+    "state": "in_force"
+  },
+  "zones": [
+    {
+      "id": "solar",
+      "periods": [
+        {
+          "start": "09:00",
+          "end": "17:00"
+        }
+      ]
+    },
+    {
+      "id": "evening",
+      "periods": [
+        {
+          "start": "17:00",
+          "end": "24:00"
+        }
+      ]
+    },
+    {
+      "id": "night",
+      "periods": [
+        {
+          "start": "00:00",
+          "end": "09:00"
+        }
+      ]
+    }
+  ],
+  "units": {
+    "each_slab": [
+      {
+        "up_to": 100,
+        "rate": "3.96"
+      },
+      {
+        "up_to": 300,
+        "rate": "10.80"
+      },
+      {
+        "up_to": 500,
+        "rate": "15.03"
+      },
+      {
+        "up_to": null,
+        "rate": "17.53"
+      }
+    ],
+    "cite": [
+      {
+        "source": "merc-order-2026",
+        "page": 95,
+        "where": "Summary of LT tariff for FY 2026-27, energy charge"
+      },
+      {
+        "source": "merc-order-2025",
+        "page": 583,
+        "where": "Slabs are telescopic"
+      }
+    ]
+  },
+  "time_of_day": {
+    "kind": "per_unit",
+    "per_unit": {
+      "solar": "-0.85",
+      "evening": "0",
+      "night": "0"
+    },
+    "phases": "any",
+    "above_units": null,
+    "who": "Every home, from the first bill after a time-of-day or smart meter is fitted",
+    "cite": [
+      {
+        "source": "merc-order-2026",
+        "page": 77,
+        "where": "Table 8, FY 27"
+      },
+      {
+        "source": "merc-order-2025",
+        "page": 568,
+        "where": "Paragraph 7.13.68"
+      }
+    ]
+  },
+  "per_unit": [
+    {
+      "label": "Wheeling charge",
+      "rate": "1.60",
+      "cite": [
+        {
+          "source": "merc-order-2026",
+          "page": 95,
+          "where": "Summary of LT tariff for FY 2026-27, wheeling charge"
+        }
+      ]
+    }
+  ],
+  "fixed": {
+    "kind": "by_phase",
+    "single_phase": "130",
+    "three_phase": "435",
+    "per_10_kw_above_10_kw": "215",
+    "urban": "10",
+    "cite": [
+      {
+        "source": "merc-order-2026",
+        "page": 95,
+        "where": "Summary of LT tariff for FY 2026-27, fixed charge"
+      },
+      {
+        "source": "merc-order-2025",
+        "page": 729,
+        "where": "Note $$ (Rs 215 in 2026-27) and note (o) (Rs 10 in urban divisions)"
+      },
+      {
+        "source": "merc-order-2026",
+        "page": 90,
+        "where": "Paragraph 28(2): the rest of the 2025 order is unchanged"
+      }
+    ]
+  },
+  "meter_rent": [],
+  "duty": {
+    "percent": 16,
+    "on": "energy_and_fixed",
+    "cite": [
+      {
+        "source": "msedcl-duty-2016",
+        "page": 1,
+        "where": "Table A, residential: 16% of the consumption charges"
+      },
+      {
+        "source": "maharashtra-duty-act",
+        "page": 3,
+        "where": "Section 2(e): consumption charges include fixed charges"
+      }
+    ]
+  },
+  "solar": [
+    {
+      "kind": "net_metering",
+      "id": "maharashtra-2019-net-metering",
+      "name": "Net metering under the 2019 regulations",
+      "status": {
+        "state": "in_force"
+      },
+      "limits": {
+        "starts": "2019-12-30",
+        "min_kw": 1,
+        "max_kw": null,
+        "max_kw_single_phase": null,
+        "within_load": true,
+        "max_load_kw": null,
+        "cite": [
+          {
+            "source": "merc-solar-2019",
+            "page": 6,
+            "where": "Regulations 6.1 and 6.2"
+          },
+          {
+            "source": "merc-solar-2019",
+            "page": 1,
+            "where": "Regulation 1.3"
+          }
+        ]
+      },
+      "netting": {
+        "kind": "any_hour"
+      },
+      "year_end": {
+        "kind": "paid",
+        "rate": "2.82",
+        "cite": [
+          {
+            "source": "merc-year-end-2026",
+            "page": 7,
+            "where": "Paragraph 13.4"
+          },
+          {
+            "source": "merc-year-end-2026",
+            "page": 11,
+            "where": "Applies from 1 April 2026"
+          },
+          {
+            "source": "merc-solar-2019",
+            "page": 12,
+            "where": "Regulation 11.4(c)"
+          }
+        ]
+      },
+      "notes": [
+        "The order does not say which hours left-over units cancel first."
+      ],
+      "cite": [
+        {
+          "source": "merc-solar-2019",
+          "page": 12,
+          "where": "Regulation 11.4"
+        },
+        {
+          "source": "merc-order-2025",
+          "page": 571,
+          "where": "Paragraph 7.13.79: credits can be used at all hours"
+        },
+        {
+          "source": "merc-order-2025",
+          "page": 570,
+          "where": "Paragraph 7.13.73: the solar-hours rebate also applies to homes with solar"
+        }
+      ],
+      "time_of_day": true,
+      "grid_support": {
+        "units": "all_units_made",
+        "rates": [
+          {
+            "up_to": null,
+            "rate": "1.96"
+          }
+        ],
+        "above_kw": 10,
+        "size_of": "load",
+        "condition": "Rooftop solar in the state must first reach 5,000 MW. The company told the regulator on 20 February 2026 that it had reached 5,178.81 MW.",
+        "until_then": {
+          "percent_of_exports": 12,
+          "plants_from": "2020-03-30",
+          "cite": [
+            {
+              "source": "merc-order-2025",
+              "page": 581,
+              "where": "Paragraphs 7.14.15 and 7.14.16. Plants commissioned before 30 March 2020 are exempt"
+            },
+            {
+              "source": "merc-order-2026",
+              "page": 84,
+              "where": "Paragraph 21.13: it stops when the grid support charge starts"
+            }
+          ]
+        },
+        "cite": [
+          {
+            "source": "merc-order-2026",
+            "page": 84,
+            "where": "Table 9, row O, FY 26-27, and paragraphs 21.12 to 21.14"
+          },
+          {
+            "source": "merc-order-2026",
+            "page": 83,
+            "where": "Paragraph 21.8"
+          }
+        ]
+      }
+    }
+  ],
+  "missing": [
+    {
+      "item": "Whether the grid support charge is being billed yet",
+      "about": "grid_support",
+      "why": "The order says that it starts once rooftop solar reaches 5,000 MW, and that this has been reported. No page was found that shows when billing began. Until it does, the company keeps 12% of the units sent to the grid instead.",
+      "could_change_answer": true,
+      "above_load_kw": 10,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "merc-order-2026",
+          "page": 84,
+          "where": "Paragraph 21.12"
+        }
+      ]
+    },
+    {
+      "item": "Fuel adjustment charge",
+      "about": "other",
+      "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": []
+    }
+  ]
+}

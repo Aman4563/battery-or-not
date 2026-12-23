@@ -1,0 +1,711 @@
+{
+  "id": "kerala-lt1",
+  "state": "Kerala",
+  "supplier": "Kerala State Electricity Board and other licensees",
+  "covers": "Homes on low tension supply, LT-I, not below the poverty line",
+  "valid_from": "2025-04-01",
+  "valid_to": "2027-03-31",
+  "status": {
+    "state": "in_force"
+  },
+  "zones": [
+    {
+      "id": "normal",
+      "periods": [
+        {
+          "start": "06:00",
+          "end": "18:00"
+        }
+      ]
+    },
+    {
+      "id": "peak",
+      "periods": [
+        {
+          "start": "18:00",
+          "end": "22:00"
+        }
+      ]
+    },
+    {
+      "id": "off_peak",
+      "periods": [
+        {
+          "start": "22:00",
+          "end": "24:00"
+        },
+        {
+          "start": "00:00",
+          "end": "06:00"
+        }
+      ]
+    }
+  ],
+  "units": {
+    "each_slab": [
+      {
+        "up_to": 50,
+        "rate": "3.35"
+      },
+      {
+        "up_to": 100,
+        "rate": "4.25"
+      },
+      {
+        "up_to": 150,
+        "rate": "5.35"
+      },
+      {
+        "up_to": 200,
+        "rate": "7.20"
+      },
+      {
+        "up_to": 250,
+        "rate": "8.50"
+      }
+    ],
+    "whole_period": [
+      {
+        "up_to": 300,
+        "rate": "6.75"
+      },
+      {
+        "up_to": 350,
+        "rate": "7.60"
+      },
+      {
+        "up_to": 400,
+        "rate": "7.95"
+      },
+      {
+        "up_to": 500,
+        "rate": "8.25"
+      },
+      {
+        "up_to": null,
+        "rate": "9.20"
+      }
+    ],
+    "cite": [
+      {
+        "source": "kserc-schedule-2024",
+        "page": 5,
+        "where": "LT-I table, energy charge from 01.04.2025"
+      }
+    ]
+  },
+  "time_of_day": {
+    "kind": "percent",
+    "percent": {
+      "normal": 90,
+      "peak": 125,
+      "off_peak": 100
+    },
+    "phases": "three_phase",
+    "above_units": 250,
+    "who": "Three-phase homes that average more than 250 units a month over six months, once a time-of-day meter is fitted",
+    "cite": [
+      {
+        "source": "kserc-schedule-2024",
+        "page": 40,
+        "where": "Annexure E"
+      },
+      {
+        "source": "kserc-schedule-2024",
+        "page": 4,
+        "where": "General condition 10"
+      }
+    ]
+  },
+  "per_unit": [],
+  "fixed": {
+    "kind": "by_units",
+    "rows": [
+      {
+        "up_to": 50,
+        "single_phase": "50",
+        "three_phase": "130"
+      },
+      {
+        "up_to": 100,
+        "single_phase": "85",
+        "three_phase": "175"
+      },
+      {
+        "up_to": 150,
+        "single_phase": "105",
+        "three_phase": "205"
+      },
+      {
+        "up_to": 200,
+        "single_phase": "140",
+        "three_phase": "215"
+      },
+      {
+        "up_to": 250,
+        "single_phase": "160",
+        "three_phase": "235"
+      },
+      {
+        "up_to": 300,
+        "single_phase": "220",
+        "three_phase": "240"
+      },
+      {
+        "up_to": 350,
+        "single_phase": "240",
+        "three_phase": "250"
+      },
+      {
+        "up_to": 400,
+        "single_phase": "260",
+        "three_phase": "260"
+      },
+      {
+        "up_to": 500,
+        "single_phase": "285",
+        "three_phase": "285"
+      },
+      {
+        "up_to": null,
+        "single_phase": "310",
+        "three_phase": "310"
+      }
+    ],
+    "solar": {
+      "units": "all_units_used",
+      "or_per_kw": "47",
+      "cite": [
+        {
+          "source": "kserc-fixed-2025",
+          "page": 48,
+          "where": "Paragraph 65(2)"
+        },
+        {
+          "source": "kserc-fixed-2025",
+          "page": 42,
+          "where": "Paragraph 53"
+        }
+      ]
+    },
+    "cite": [
+      {
+        "source": "kserc-schedule-2024",
+        "page": 5,
+        "where": "LT-I table, fixed charge from 01.04.2025"
+      }
+    ]
+  },
+  "meter_rent": [
+    {
+      "label": "Meter rent",
+      "single_phase": "6",
+      "three_phase": "15",
+      "cite": [
+        {
+          "source": "kserc-order-2024",
+          "page": 112,
+          "where": "Table 3.124"
+        }
+      ]
+    },
+    {
+      "label": "Solar generation meter rent",
+      "single_phase": "10",
+      "three_phase": "20",
+      "only": "solar",
+      "cite": [
+        {
+          "source": "kserc-order-2024",
+          "page": 112,
+          "where": "Table 3.125"
+        }
+      ]
+    },
+    {
+      "label": "Net meter rent",
+      "single_phase": "30",
+      "three_phase": "35",
+      "only": "solar",
+      "cite": [
+        {
+          "source": "kserc-order-2024",
+          "page": 112,
+          "where": "Table 3.125"
+        }
+      ]
+    }
+  ],
+  "duty": {
+    "percent": 10,
+    "on": "energy",
+    "cite": [
+      {
+        "source": "kseb-duty",
+        "page": null,
+        "where": "Electricity duty = 10% of energy charge"
+      }
+    ]
+  },
+  "solar": [
+    {
+      "kind": "net_metering",
+      "id": "kerala-2025-net-metering",
+      "name": "Net metering under the 2025 regulations",
+      "status": {
+        "state": "disputed",
+        "positions": [
+          {
+            "says": "The 2025 regulations are in force. They say that they apply from the day they were published in the gazette, and that bills follow them from 1 January 2026.",
+            "as_of": "2025-11-05",
+            "cite": [
+              {
+                "source": "kserc-solar-2025",
+                "page": 2,
+                "where": "Regulation 1.3"
+              },
+              {
+                "source": "luminity-kerala",
+                "page": null,
+                "where": "Guide updated 22 October 2026, which describes them as the current rules"
+              }
+            ]
+          },
+          {
+            "says": "The 2025 regulations are stayed by the High Court, and the term of the 2020 regulations ended on 31 March 2025. Which rules apply is not settled: the regulator declined to say while the case is in court.",
+            "as_of": "2026-10-27",
+            "cite": [
+              {
+                "source": "kerala-assembly-2026",
+                "page": 1,
+                "where": "Answers (a) and (b)"
+              },
+              {
+                "source": "kerala-stay-2025",
+                "page": 4,
+                "where": "Paragraph 6: stayed for one month from 10 November 2025"
+              }
+            ]
+          }
+        ]
+      },
+      "limits": {
+        "starts": "2026-01-01",
+        "min_kw": 1,
+        "max_kw": 20,
+        "max_kw_single_phase": null,
+        "within_load": true,
+        "max_load_kw": null,
+        "earlier_plants_stay": true,
+        "cite": [
+          {
+            "source": "kserc-solar-2025",
+            "page": 18,
+            "where": "Regulations 6.1 and 6.3"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 19,
+            "where": "Regulation 6.6: not above the connected load"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 18,
+            "where": "Regulation 6.2: earlier plants continue"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 2,
+            "where": "Regulation 1.3, third proviso"
+          }
+        ]
+      },
+      "netting": {
+        "kind": "scaled",
+        "zones": [
+          {
+            "id": "solar",
+            "periods": [
+              {
+                "start": "08:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          {
+            "id": "peak",
+            "periods": [
+              {
+                "start": "18:00",
+                "end": "23:30"
+              }
+            ]
+          },
+          {
+            "id": "off_peak",
+            "periods": [
+              {
+                "start": "23:30",
+                "end": "24:00"
+              },
+              {
+                "start": "00:00",
+                "end": "08:00"
+              }
+            ]
+          }
+        ],
+        "into_bank": {
+          "solar": 100,
+          "peak": 133,
+          "off_peak": 117
+        },
+        "out_of_bank": {
+          "solar": 100,
+          "peak": 75,
+          "off_peak": 85
+        },
+        "use_order": [
+          "solar",
+          "off_peak",
+          "peak"
+        ],
+        "unscaled_up_to_kw": 2,
+        "surplus_pays_charges": true,
+        "monthly_charge_percent": 2
+      },
+      "year_end": {
+        "kind": "paid",
+        "rate": "2.79",
+        "rate_for_earlier_homes": "3.08",
+        "cite": [
+          {
+            "source": "kserc-solar-2025",
+            "page": 41,
+            "where": "Regulations 28.4(viii) and 28.6"
+          }
+        ]
+      },
+      "notes": [
+        "From 1 April 2027 the grid support charge also applies to new plants above 5 kW (Regulation 28.7).",
+        "Plants above 10 kW must also have some storage (Regulation 6.3).",
+        "Meters that are not set to these hours use 06:00, 18:00 and 22:00 as the boundaries."
+      ],
+      "cite": [
+        {
+          "source": "kserc-solar-2025",
+          "page": 39,
+          "where": "Regulation 28.4"
+        },
+        {
+          "source": "kserc-solar-2025",
+          "page": 40,
+          "where": "Table 3"
+        },
+        {
+          "source": "kserc-solar-2025",
+          "page": 18,
+          "where": "Regulation 6.1"
+        },
+        {
+          "source": "kserc-solar-2025",
+          "page": 15,
+          "where": "Regulation 3(103)"
+        },
+        {
+          "source": "kserc-solar-2025",
+          "page": 41,
+          "where": "Regulation 28.4(vi), 2% and the carry forward"
+        }
+      ],
+      "time_of_day": true,
+      "grid_support": {
+        "units": "banked_units_used_outside_solar_hours",
+        "rates": [
+          {
+            "up_to": 300,
+            "rate": "0.50"
+          },
+          {
+            "up_to": null,
+            "rate": "1.00"
+          }
+        ],
+        "above_kw": 10,
+        "size_of": "plant",
+        "condition": null,
+        "cite": [
+          {
+            "source": "kserc-solar-2025",
+            "page": 42,
+            "where": "Regulation 28.7"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 41,
+            "where": "Regulation 28.7, which units it is for"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "net_billing",
+      "id": "kerala-2025-net-billing",
+      "name": "Net billing under the 2025 regulations",
+      "status": {
+        "state": "disputed",
+        "positions": [
+          {
+            "says": "The 2025 regulations are in force. They say that they apply from the day they were published in the gazette, and that bills follow them from 1 January 2026.",
+            "as_of": "2025-11-05",
+            "cite": [
+              {
+                "source": "kserc-solar-2025",
+                "page": 2,
+                "where": "Regulation 1.3"
+              },
+              {
+                "source": "luminity-kerala",
+                "page": null,
+                "where": "Guide updated 22 October 2026, which describes them as the current rules"
+              }
+            ]
+          },
+          {
+            "says": "The 2025 regulations are stayed by the High Court, and the term of the 2020 regulations ended on 31 March 2025. Which rules apply is not settled: the regulator declined to say while the case is in court.",
+            "as_of": "2026-10-27",
+            "cite": [
+              {
+                "source": "kerala-assembly-2026",
+                "page": 1,
+                "where": "Answers (a) and (b)"
+              },
+              {
+                "source": "kerala-stay-2025",
+                "page": 4,
+                "where": "Paragraph 6: stayed for one month from 10 November 2025"
+              }
+            ]
+          }
+        ]
+      },
+      "limits": {
+        "starts": "2026-01-01",
+        "min_kw": 1,
+        "max_kw": 1000,
+        "max_kw_single_phase": null,
+        "within_load": true,
+        "max_load_kw": null,
+        "cite": [
+          {
+            "source": "kserc-solar-2025",
+            "page": 19,
+            "where": "Regulation 7"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 2,
+            "where": "Regulation 1.3, third proviso"
+          }
+        ]
+      },
+      "export_rate": "3.07",
+      "peak": {
+        "start": "18:00",
+        "end": "23:30",
+        "percent": 150,
+        "cite": [
+          {
+            "source": "kserc-solar-2025",
+            "page": 43,
+            "where": "Regulation 29.4(d)"
+          },
+          {
+            "source": "kserc-solar-2025",
+            "page": 15,
+            "where": "Regulation 3(103), peak hours"
+          }
+        ]
+      },
+      "notes": [],
+      "cite": [
+        {
+          "source": "kserc-solar-2025",
+          "page": 43,
+          "where": "Regulation 29.5"
+        },
+        {
+          "source": "kserc-solar-2025",
+          "page": 19,
+          "where": "Regulation 7"
+        }
+      ]
+    },
+    {
+      "kind": "net_metering",
+      "id": "kerala-2020-net-metering",
+      "name": "Net metering under the 2020 regulations",
+      "status": {
+        "state": "disputed",
+        "positions": [
+          {
+            "says": "The 2025 regulations are in force. They say that they apply from the day they were published in the gazette, and that bills follow them from 1 January 2026.",
+            "as_of": "2025-11-05",
+            "cite": [
+              {
+                "source": "kserc-solar-2025",
+                "page": 2,
+                "where": "Regulation 1.3"
+              },
+              {
+                "source": "luminity-kerala",
+                "page": null,
+                "where": "Guide updated 22 October 2026, which describes them as the current rules"
+              }
+            ]
+          },
+          {
+            "says": "The 2025 regulations are stayed by the High Court, and the term of the 2020 regulations ended on 31 March 2025. Which rules apply is not settled: the regulator declined to say while the case is in court.",
+            "as_of": "2026-10-27",
+            "cite": [
+              {
+                "source": "kerala-assembly-2026",
+                "page": 1,
+                "where": "Answers (a) and (b)"
+              },
+              {
+                "source": "kerala-stay-2025",
+                "page": 4,
+                "where": "Paragraph 6: stayed for one month from 10 November 2025"
+              }
+            ]
+          }
+        ]
+      },
+      "limits": {
+        "starts": "2020-06-05",
+        "min_kw": 1,
+        "max_kw": 20,
+        "max_kw_single_phase": 5,
+        "within_load": false,
+        "max_load_kw": 20,
+        "cite": [
+          {
+            "source": "kserc-solar-2020",
+            "page": 22,
+            "where": "Regulation 13(2)(a): not less than 1 kW"
+          },
+          {
+            "source": "kserc-solar-2020",
+            "page": 23,
+            "where": "Limits for homes"
+          },
+          {
+            "source": "kserc-solar-2020",
+            "page": 31,
+            "where": "Regulation 21(3), load up to 20 kW"
+          },
+          {
+            "source": "kserc-solar-2020",
+            "page": 1,
+            "where": "Published 5 June 2020"
+          }
+        ]
+      },
+      "netting": {
+        "kind": "any_hour"
+      },
+      "year_end": {
+        "kind": "unknown",
+        "last": {
+          "rate": "3.26",
+          "year": "2024-25",
+          "cite": [
+            {
+              "source": "kserc-year-end-2026",
+              "page": 32,
+              "where": "Paragraph 45"
+            }
+          ]
+        },
+        "cite": [
+          {
+            "source": "kserc-solar-2020",
+            "page": 33,
+            "where": "Regulation 21(5): paid at the average power purchase cost"
+          }
+        ]
+      },
+      "notes": [
+        "These rules are for homes with a connected load of up to 20 kW. Larger homes have different ones."
+      ],
+      "cite": [
+        {
+          "source": "kserc-solar-2020",
+          "page": 31,
+          "where": "Regulation 21(3)"
+        },
+        {
+          "source": "kserc-solar-2020",
+          "page": 32,
+          "where": "Regulation 21(3), carrying units forward"
+        },
+        {
+          "source": "kserc-order-2024",
+          "page": 119,
+          "where": "Paragraph 3.198: the proposal to bill every solar home by time of day is rejected"
+        }
+      ],
+      "time_of_day": false,
+      "grid_support": null
+    }
+  ],
+  "missing": [
+    {
+      "item": "How slabs apply to a two-month bill",
+      "about": "other",
+      "why": "The slabs are set per month, but homes without solar are billed every two months. No official page was found that shows how the units are split. Homes with solar are billed monthly.",
+      "could_change_answer": true,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "kserc-schedule-2024",
+          "page": 40,
+          "where": "Note 1(a) mentions two-monthly readings"
+        },
+        {
+          "source": "kserc-fixed-2025",
+          "page": 43,
+          "where": "Paragraph 57: billing periods"
+        }
+      ]
+    },
+    {
+      "item": "Fuel surcharge",
+      "about": "other",
+      "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": []
+    },
+    {
+      "item": "Year-end payment under the 2020 regulations",
+      "about": "year_end",
+      "why": "The regulator sets it each year. The latest found is Rs 3.26 for units left on 31 March 2025. None was found for later years, and payment for 2025-26 is held up by the court case.",
+      "could_change_answer": true,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "kserc-year-end-2026",
+          "page": 32,
+          "where": "Paragraph 45"
+        },
+        {
+          "source": "kerala-assembly-2026",
+          "page": 1,
+          "where": "Answer (a)"
+        }
+      ]
+    }
+  ]
+}

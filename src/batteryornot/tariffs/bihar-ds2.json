@@ -1,0 +1,354 @@
+{
+  "id": "bihar-ds2",
+  "state": "Bihar",
+  "supplier": "South and North Bihar Power Distribution Companies",
+  "covers": "Urban homes on demand-based supply, DS-II, with a smart meter",
+  "valid_from": "2026-04-01",
+  "valid_to": "2027-03-31",
+  "status": {
+    "state": "in_force"
+  },
+  "zones": [
+    {
+      "id": "off_peak",
+      "periods": [
+        {
+          "start": "09:00",
+          "end": "17:00"
+        }
+      ]
+    },
+    {
+      "id": "peak",
+      "periods": [
+        {
+          "start": "17:00",
+          "end": "23:00"
+        }
+      ]
+    },
+    {
+      "id": "normal",
+      "periods": [
+        {
+          "start": "23:00",
+          "end": "24:00"
+        },
+        {
+          "start": "00:00",
+          "end": "09:00"
+        }
+      ]
+    }
+  ],
+  "units": {
+    "each_slab": [
+      {
+        "up_to": null,
+        "rate": "7.42"
+      }
+    ],
+    "cite": [
+      {
+        "source": "berc-order-2026",
+        "page": 67,
+        "where": "DS-II table"
+      }
+    ]
+  },
+  "time_of_day": {
+    "kind": "percent",
+    "percent": {
+      "off_peak": 80,
+      "peak": 110,
+      "normal": 100
+    },
+    "phases": "any",
+    "required": true,
+    "above_units": null,
+    "who": "Every home with a smart meter, and every home with a contract demand above 10 kW",
+    "cite": [
+      {
+        "source": "berc-order-2026",
+        "page": 77,
+        "where": "Condition 13, other categories"
+      },
+      {
+        "source": "berc-order-2026",
+        "page": 56,
+        "where": "LT consumers, other categories"
+      }
+    ]
+  },
+  "per_unit": [
+    {
+      "label": "Prepaid smart meter rebate",
+      "rate": "-0.25",
+      "only": "prepaid",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 75,
+          "where": "Condition 6"
+        }
+      ]
+    }
+  ],
+  "fixed": {
+    "kind": "by_demand",
+    "per_kw": "80",
+    "least_percent_of_contract": 75,
+    "excess_above_percent_of_contract": 105,
+    "excess_multiplier": 2,
+    "cite": [
+      {
+        "source": "berc-order-2026",
+        "page": 67,
+        "where": "DS-II table and notes"
+      },
+      {
+        "source": "berc-order-2026",
+        "page": 74,
+        "where": "Condition 1"
+      }
+    ]
+  },
+  "meter_rent": [],
+  "duty": null,
+  "solar": [
+    {
+      "kind": "net_metering",
+      "id": "bihar-2018-same-zone",
+      "name": "Net metering under the 2018 regulations, left-over units used off-peak only",
+      "status": {
+        "state": "unclear",
+        "positions": [
+          {
+            "says": "Units left over after each zone is netted count as off-peak, so they can only cancel off-peak use. Maharashtra's regulator saw this risk in its own rule, which is worded in nearly the same way.",
+            "as_of": "2025-03-28",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on time-of-day tariffs"
+              },
+              {
+                "source": "merc-order-2025",
+                "page": 570,
+                "where": "Paragraph 7.13.74"
+              }
+            ]
+          },
+          {
+            "says": "Zones are only netted first. After that the home is billed for its net use, so left-over units can cancel use at any hour, up to the total.",
+            "as_of": "2018-04-03",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on billing the net consumption"
+              }
+            ]
+          }
+        ]
+      },
+      "limits": {
+        "starts": "2018-04-03",
+        "min_kw": 1,
+        "max_kw": null,
+        "max_kw_single_phase": null,
+        "within_load": true,
+        "max_load_kw": null,
+        "cite": [
+          {
+            "source": "berc-solar-2018",
+            "page": 4,
+            "where": "Clause 3.3"
+          }
+        ]
+      },
+      "netting": {
+        "kind": "same_zone",
+        "rest_counts_as": "off_peak"
+      },
+      "year_end": {
+        "kind": "lapses",
+        "cite": [
+          {
+            "source": "berc-solar-2018",
+            "page": 6,
+            "where": "Clause 8.1, second proviso"
+          }
+        ]
+      },
+      "notes": [
+        "A draft amendment of October 2026 would pay for unused units at the end of the year. It was not in force when this was read.",
+        "No decision by the Bihar regulator on which reading is right was found on 2026-12-23."
+      ],
+      "cite": [
+        {
+          "source": "berc-solar-2018",
+          "page": 6,
+          "where": "Clause 8.1"
+        }
+      ],
+      "time_of_day": true,
+      "grid_support": null
+    },
+    {
+      "kind": "net_metering",
+      "id": "bihar-2018-any-hour",
+      "name": "Net metering under the 2018 regulations, left-over units used at any hour",
+      "status": {
+        "state": "unclear",
+        "positions": [
+          {
+            "says": "Units left over after each zone is netted count as off-peak, so they can only cancel off-peak use. Maharashtra's regulator saw this risk in its own rule, which is worded in nearly the same way.",
+            "as_of": "2025-03-28",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on time-of-day tariffs"
+              },
+              {
+                "source": "merc-order-2025",
+                "page": 570,
+                "where": "Paragraph 7.13.74"
+              }
+            ]
+          },
+          {
+            "says": "Zones are only netted first. After that the home is billed for its net use, so left-over units can cancel use at any hour, up to the total.",
+            "as_of": "2018-04-03",
+            "cite": [
+              {
+                "source": "berc-solar-2018",
+                "page": 6,
+                "where": "Clause 8.1, on billing the net consumption"
+              }
+            ]
+          }
+        ]
+      },
+      "limits": {
+        "starts": "2018-04-03",
+        "min_kw": 1,
+        "max_kw": null,
+        "max_kw_single_phase": null,
+        "within_load": true,
+        "max_load_kw": null,
+        "cite": [
+          {
+            "source": "berc-solar-2018",
+            "page": 4,
+            "where": "Clause 3.3"
+          }
+        ]
+      },
+      "netting": {
+        "kind": "any_hour"
+      },
+      "year_end": {
+        "kind": "lapses",
+        "cite": [
+          {
+            "source": "berc-solar-2018",
+            "page": 6,
+            "where": "Clause 8.1, second proviso"
+          }
+        ]
+      },
+      "notes": [
+        "A draft amendment of October 2026 would pay for unused units at the end of the year. It was not in force when this was read.",
+        "No decision by the Bihar regulator on which reading is right was found on 2026-12-23."
+      ],
+      "cite": [
+        {
+          "source": "berc-solar-2018",
+          "page": 6,
+          "where": "Clause 8.1"
+        }
+      ],
+      "time_of_day": true,
+      "grid_support": null
+    }
+  ],
+  "missing": [
+    {
+      "item": "State subsidy in 2026-27",
+      "about": "subsidy",
+      "why": "In 2025-26 the first 125 units a month were free and the rest were subsidised, on slabs that no longer exist. No official page was found for 2026-27. The subsidy decides what a saved unit is worth.",
+      "could_change_answer": true,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "bihar-subsidy-faq",
+          "page": 2,
+          "where": "Table for 2025-26"
+        }
+      ]
+    },
+    {
+      "item": "Electricity duty",
+      "about": "duty",
+      "why": "No official page with the current rate was found.",
+      "could_change_answer": true,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "bihar-subsidy-faq",
+          "page": 1,
+          "where": "Answer 2 says that duty is charged"
+        }
+      ]
+    },
+    {
+      "item": "Fuel and power purchase cost adjustment",
+      "about": "other",
+      "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 74,
+          "where": "Condition 3"
+        }
+      ]
+    },
+    {
+      "item": "Rebates for paying early or online",
+      "about": "other",
+      "why": "They depend on how the bill is paid: 1.5% and 1% of the bill. Prepaid homes don't get them.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 74,
+          "where": "Condition 4"
+        },
+        {
+          "source": "berc-order-2026",
+          "page": 75,
+          "where": "Condition 5"
+        }
+      ]
+    },
+    {
+      "item": "Lower fixed charge after long power cuts",
+      "about": "other",
+      "why": "It depends on the hours of supply: below 21 hours a day, the charge is reduced in proportion.",
+      "could_change_answer": false,
+      "searched_on": "2026-12-23",
+      "cite": [
+        {
+          "source": "berc-order-2026",
+          "page": 74,
+          "where": "Condition 2"
+        }
+      ]
+    }
+  ]
+}

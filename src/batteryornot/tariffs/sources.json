@@ -1,0 +1,213 @@
+{
+  "sources": [
+    {
+      "id": "kserc-schedule-2024",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Regulatory Commission",
+      "title": "Schedule of tariff and terms and conditions for retail supply, Kerala Gazette No. 3939",
+      "url": "https://dev.erckerala.org/api/storage/orders/vnp1XnN5z47r0dCh18rj3s2e1q2utii3T8AtwUMm.pdf",
+      "dated": "2024-12-09",
+      "read_on": "2026-12-23",
+      "sha256": "564eca3960c38dd9dd82d94eec29f6c0edb26a1074b999662c563f15683f4335",
+      "pages": 42
+    },
+    {
+      "id": "kserc-order-2024",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Regulatory Commission",
+      "title": "Tariff order in OP No. 18/2023",
+      "url": "https://dev.erckerala.org/api/storage/orders/DHbrNDrCvxmdGffDdSjHklbBvcbgp7RRxXEdQPSl.pdf",
+      "dated": "2024-12-05",
+      "read_on": "2026-12-23",
+      "sha256": "b44c477acdd63b004a57c5b7cbe1c7c72b04751648ea85ec8b66c97ccb2443a6",
+      "pages": 291
+    },
+    {
+      "id": "kserc-solar-2025",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Regulatory Commission",
+      "title": "Renewable Energy and Related Matters Regulations, 2025",
+      "url": "https://dev.erckerala.org/api/storage/final-regulations/BDm5OZBLIuAbHoyTX0xoploDz82DbFy1O6klxxfS.pdf",
+      "dated": "2025-11-05",
+      "read_on": "2026-12-23",
+      "sha256": "99fc855277d3c8b350f1f1a7ce9ff8ef9ae229cbca5e844ff033f06170747f07",
+      "pages": 102
+    },
+    {
+      "id": "kserc-solar-2020",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Regulatory Commission",
+      "title": "Renewable Energy and Net Metering Regulations, 2020",
+      "url": "https://dev.erckerala.org/api/storage/final-regulations/E0cWWNYoa4k5QrVr5qliTZPepkm3JncnBp0za7eT.pdf",
+      "dated": "2020-06-05",
+      "read_on": "2026-12-23",
+      "sha256": "2035abb82c42a2e775cf7a1a321b12403a5e6c12a4d6cdd23b3df9ea394ff9a6",
+      "pages": 76
+    },
+    {
+      "id": "kserc-fixed-2025",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Regulatory Commission",
+      "title": "Order in OP No. 43/2025 on fixed charges for homes with solar",
+      "url": "https://dev.erckerala.org/api/storage/orders/LQfZOqyvp09jHL15ZT13MeuAHGAxNUy7SwJzsxf6.pdf",
+      "dated": "2025-09-22",
+      "read_on": "2026-12-23",
+      "sha256": "12d9b688d8afbc22c7dcb9c7754b21f4119b43229a542f32db3ad8b79f06e080",
+      "pages": 48
+    },
+    {
+      "id": "kserc-year-end-2026",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Regulatory Commission",
+      "title": "Order in OP No. 52/2025 on the rate for unused solar units",
+      "url": "https://dev.erckerala.org/api/storage/orders/8OvIohGVkqtZsEt6eXpgIXQKKwuW77zq45NFXPZy.pdf",
+      "dated": "2026-07-27",
+      "read_on": "2026-12-23",
+      "sha256": "24cdcb2981be4e633ded9a82cf4a2c5e7bb26d9a86c9230e5acef14daab5024f",
+      "pages": 33
+    },
+    {
+      "id": "kerala-assembly-2026",
+      "kind": "official",
+      "publisher": "Kerala Legislative Assembly",
+      "title": "Answer to question no. 2372 (in Malayalam)",
+      "url": "https://www.niyamasabha.org/codes/16kla/session_2/ans/u02372-271026-02-16.pdf",
+      "dated": "2026-10-27",
+      "read_on": "2026-12-23",
+      "sha256": "7e83a8f9f6bf05d4a5d94cc634118bd84d67187997b7d2eed3b9f1b052d29b95",
+      "pages": 2
+    },
+    {
+      "id": "kerala-stay-2025",
+      "kind": "copy",
+      "publisher": "LiveLaw (copy of an order of the High Court of Kerala)",
+      "title": "Order of 10 November 2025 in WP(C) No. 39797 of 2025",
+      "url": "https://www.livelaw.in/pdf_upload/2157003979720254-630353.pdf",
+      "dated": "2025-11-10",
+      "read_on": "2026-12-23",
+      "sha256": "03e3fae94d229695230e6af3b77213f0905d855fd2653edd126dfcc1d7bcbc91",
+      "pages": 5
+    },
+    {
+      "id": "kseb-duty",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Board",
+      "title": "Answers on billing: electricity duty",
+      "url": "https://kseb.in/sbufaq/eyJpdiI6IkJQWWpYVk15b3dxb1lZUjdpZ2NyZlE9PSIsInZhbHVlIjoiM3UvUk5pYlQzcWZZaEJZZ0JBMHQwZz09IiwibWFjIjoiMmQ4ZmI2NTI3MTU4Y2UzYzEzZWUxOTA3NTIyYzA4MWExYjQyNDM1Y2NlMzkwODJmMjgwNmI4MGM2NGQ5NDQ3MyIsInRhZyI6IiJ9",
+      "dated": null,
+      "read_on": "2026-12-23",
+      "sha256": null,
+      "pages": null
+    },
+    {
+      "id": "luminity-kerala",
+      "kind": "report",
+      "publisher": "Luminity",
+      "title": "Kerala rooftop solar guide",
+      "url": "https://luminity.in/guides/kerala-rooftop-solar-subsidy/",
+      "dated": "2026-10-22",
+      "read_on": "2026-12-23",
+      "sha256": null,
+      "pages": null
+    },
+    {
+      "id": "berc-order-2026",
+      "kind": "official",
+      "publisher": "South Bihar Power Distribution Company (order of the Bihar Electricity Regulatory Commission)",
+      "title": "Retail tariff order for 2026-27",
+      "url": "https://sbpdcl.co.in/Tariff_Regulation_PDF/388/K.%204420/TARIFF%20SCHEDULE.PDF",
+      "dated": "2026-03-18",
+      "read_on": "2026-12-23",
+      "sha256": "93ba47966888627db60700a57861e9484f615acb1a9dd0b82910aa7404cc81a6",
+      "pages": 117
+    },
+    {
+      "id": "berc-solar-2018",
+      "kind": "official",
+      "publisher": "Bihar Electricity Regulatory Commission",
+      "title": "Rooftop Solar Grid Interactive Systems Regulations, 2018",
+      "url": "https://berc.co.in/images/pdf/Regulation/rooftop-solar-gazet.pdf",
+      "dated": "2018-04-03",
+      "read_on": "2026-12-23",
+      "sha256": "67185ab50eb0c1a34a90b66f134c850fac928b13ea57822da032149969604e21",
+      "pages": 8
+    },
+    {
+      "id": "bihar-subsidy-faq",
+      "kind": "official",
+      "publisher": "South and North Bihar Power Distribution Companies",
+      "title": "Questions and answers on 125 free units a month (in Hindi)",
+      "url": "https://www.sbpdcl.co.in/Images/125UnitSolarFAQRevised_0001.pdf",
+      "dated": null,
+      "read_on": "2026-12-23",
+      "sha256": "e03d2e66ab847622256670c109edad3e0391882721c32b4d1479edd8e1d27fcc",
+      "pages": 5
+    },
+    {
+      "id": "merc-order-2026",
+      "kind": "official",
+      "publisher": "Maharashtra State Electricity Distribution Company (order of the Maharashtra Electricity Regulatory Commission)",
+      "title": "Order in Case No. 75 of 2025",
+      "url": "https://www.mahadiscom.in/wp-content/uploads/2026/07/Tariff-Order_Case-No.-75-of-2025-dated-25th-March-2026.pdf",
+      "dated": "2026-03-25",
+      "read_on": "2026-12-23",
+      "sha256": "5b1111fa8a7d8f3c44669b649bb12ca9bf3f8a19b8cbac2aa274de51718cd9b3",
+      "pages": 123
+    },
+    {
+      "id": "merc-order-2025",
+      "kind": "official",
+      "publisher": "Maharashtra State Electricity Distribution Company (order of the Maharashtra Electricity Regulatory Commission)",
+      "title": "Multi-year tariff order in Case No. 217 of 2024",
+      "url": "https://www.mahadiscom.in/consumer/wp-content/uploads/2025/08/MSEDCL-MYT-Order_Case_no_217-of-2024.pdf",
+      "dated": "2025-03-28",
+      "read_on": "2026-12-23",
+      "sha256": "934701e580059cdf7923aa066117364c413ace1bf7a3c0a599c05357a7558671",
+      "pages": 827
+    },
+    {
+      "id": "merc-solar-2019",
+      "kind": "official",
+      "publisher": "Maharashtra Electricity Regulatory Commission",
+      "title": "Grid Interactive Rooftop Renewable Energy Generating Systems Regulations, 2019",
+      "url": "https://merc.gov.in/wp-content/uploads/2022/07/Grid-Interactive-RRE-Regulations2019-English.pdf",
+      "dated": "2019-12-30",
+      "read_on": "2026-12-23",
+      "sha256": "1f7da5391db74a227ee8f116188d1f9fe544ffb447545bc118c4097ad3035d35",
+      "pages": 32
+    },
+    {
+      "id": "msedcl-duty-2016",
+      "kind": "official",
+      "publisher": "Maharashtra State Electricity Distribution Company",
+      "title": "Commercial Circular No. 273: revised rates of electricity duty",
+      "url": "https://www.mahadiscom.in/consumer/wp-content/uploads/2018/02/Comm_Cir_273.pdf",
+      "dated": "2016-11-10",
+      "read_on": "2026-12-23",
+      "sha256": "9c725d4f10a1796cf7053837d26c18b367507b0646ca9571db72d43cc9a542c4",
+      "pages": 6
+    },
+    {
+      "id": "maharashtra-duty-act",
+      "kind": "copy",
+      "publisher": "PRS Legislative Research (copy of the Act)",
+      "title": "Maharashtra Electricity Duty Act, 2016",
+      "url": "https://prsindia.org/files/bills_acts/acts_states/maharashtra/2016/2016MH26.pdf",
+      "dated": null,
+      "read_on": "2026-12-23",
+      "sha256": "5eef51e1f38c91e8856acd0c0e7d19b3ec4d471a059991e5fe8081ba56c09b52",
+      "pages": 20
+    },
+    {
+      "id": "merc-year-end-2026",
+      "kind": "official",
+      "publisher": "Maharashtra Electricity Regulatory Commission",
+      "title": "Order in Case No. 1/SM/2026 on generic tariffs for 2026-27",
+      "url": "https://merc.gov.in/wp-content/uploads/2026/03/Order-in-Case-No.1-SM-2026.pdf",
+      "dated": "2026-03-30",
+      "read_on": "2026-12-23",
+      "sha256": "a41b908b3b01da4d6a0bc84bc885dcb66e8cb77599a53edec2957bf1f1fd51dc",
+      "pages": 13
+    }
+  ]
+}
