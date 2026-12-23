@@ -97,12 +97,13 @@ INDIA = 330
 def sun_year(
     place: Place, weather: Sequence[Hour], first: date
 ) -> tuple[tuple[int, ...], list[float]]:
-    """Wh for each local hour of the 365 days from first, for 1 kW, and the air temperature."""
+    """Wh for each local hour of the year from first, for 1 kW, and the air temperature."""
+    hours = (first.replace(year=first.year + 1) - first).days * DAY_HOURS
     begin = datetime(first.year, first.month, first.day, tzinfo=UTC) - timedelta(minutes=INDIA)
     skip = next(i for i, hour in enumerate(weather) if hour.start + timedelta(hours=1) > begin)
-    used = weather[skip : skip + 365 * DAY_HOURS + 1]
-    if len(used) != 365 * DAY_HOURS + 1 or used[0].start > begin:
-        raise ValueError(f"the weather does not cover the 365 days from {first}")
+    used = weather[skip : skip + hours + 1]
+    if len(used) != hours + 1 or used[0].start > begin:
+        raise ValueError(f"the weather does not cover the year from {first}")
     made = local_hours(output(place, used, 1000), INDIA)
     return tuple(made), [(a.air + b.air) / 2 for a, b in pairwise(used)]
 

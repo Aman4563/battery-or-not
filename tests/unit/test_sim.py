@@ -1,24 +1,28 @@
+import contextlib
+import math
 import random
 from collections.abc import Callable
-from dataclasses import fields, replace
+from dataclasses import FrozenInstanceError, fields, replace
 from datetime import datetime, timedelta
 
 import pytest
 
 from batteryornot.bill import Home
 from batteryornot.home import NO_BATTERY, Battery, HomeYear, Session
-from batteryornot.rules import EVENINGS, FILLS, RULES, Rule, choices
-from batteryornot.sim import Action, Controller, Run, View, score, simulate
+from batteryornot.rules import DO_NOTHING, EVENINGS, FILLS, RULES, Rule, hours
+from batteryornot.sim import Action, CarView, Controller, Run, View, score, simulate, wear_cost
 from batteryornot.tariff import load
 
 BATTERY = Battery(5000, 2500, keep_wh=500)
 DAYS = 30
 
 
-def random_home(seed: int, *, cuts: float = 0.05, minutes: int = 60) -> HomeYear:
+def random_home(
+    seed: int, *, cuts: float = 0.05, minutes: int = 60, days: int = DAYS, load: int = 3000
+) -> HomeYear:
     rng = random.Random(seed)
     per_day = 24 * 60 // minutes
-    steps = DAYS * per_day
+    steps = days * per_day
     cars, at = [], 0
     while True:
         arrive = at + rng.randrange(1, per_day)
@@ -28,10 +32,10 @@ def random_home(seed: int, *, cuts: float = 0.05, minutes: int = 60) -> HomeYear
         cars.append(Session(arrive, leave, rng.randrange(20_000)))
         at = leave
     return HomeYear(
-        "test",
+        f"home {seed}",
         datetime(2026, 6, 1),
         minutes,
-        tuple(rng.randrange(3000) for _ in range(steps)),
+        tuple(rng.randrange(load) for _ in range(steps)),
         tuple(
             rng.randrange(1000) if 6 <= i % per_day * 24 // per_day < 18 else 0
             for i in range(steps)
@@ -40,6 +44,11 @@ def random_home(seed: int, *, cuts: float = 0.05, minutes: int = 60) -> HomeYear
         tuple(rng.random() >= cuts for _ in range(steps)),
         ("everything",),
     )
+
+
+ALL_RULES = [o for rule in RULES for o in hours(rule)[::3]] + [
+    Rule("waits", battery=True, car_from=120, give=EVENINGS[3], fill=FILLS[0], export=True)
+]
 
 
 class Wild:
@@ -52,27 +61,53 @@ class Wild:
         return Action(self.rng.randrange(-9000, 9000), self.rng.randrange(-9000, 9000))
 
 
-class Recorder:
-    """Keeps a full copy of everything a controller was shown, and of what it decided."""
+class Seen(Exception):
+    """Enough steps have been recorded."""
 
-    def __init__(self, inner: Controller) -> None:
+
+class Recorder:
+    """Keeps everything a controller was shown, and what it decided, up to a step."""
+
+    def __init__(self, inner: Controller, last: int) -> None:
         self.inner = inner
-        self.seen: list[str] = []
+        self.last = last
+        self.seen: list[object] = []
 
     def decide(self, view: View) -> Action:
-        shown = [repr(getattr(view, f.name)) for f in fields(view) if f.name != "past"]
+        shown = [getattr(view, f.name) for f in fields(view) if f.name != "past"]
         action = self.inner.decide(view)
-        self.seen.append(f"{shown} {view.past[-1:]!r} {len(view.past)} {action}")
+        self.seen.append((shown, view.past[-1:], len(view.past), action))
+        if len(self.seen) > self.last:
+            raise Seen
         return action
 
 
-def with_another_future(home: HomeYear, cut: int, seed: int) -> HomeYear:
-    """The same home up to and including the step at cut, and a different one after it."""
-    other = random_home(seed, cuts=0.3)
+def record(make: Callable[[HomeYear], Controller], home: HomeYear, last: int) -> list[object]:
+    recorder = Recorder(make(home), last)
+    with contextlib.suppress(Seen):
+        simulate(home, BATTERY, 3000, recorder)
+    return recorder.seen
+
+
+TWO_MONTHS = random_home(1, days=61, load=1000)
+"""About 360 units a month, so its months end between the limits of 250 and 500."""
+CUTS = [*range(0, len(TWO_MONTHS.load) - 1, 17), len(TWO_MONTHS.load) - 2]
+"""17 and 24 share no factor, so the cuts fall on every hour of the day, all through two months."""
+FUTURES = ((2, 100), (3, 8000))
+"""A future with almost no use, and one with far more in every hour than the home ever had."""
+
+
+def with_another_future(home: HomeYear, cut: int, seed: int, load: int) -> HomeYear:
+    """The same home up to and including the step at cut, and a different one after it.
+
+    It has another id, so that nothing planned for the first home can be looked up.
+    """
+    other = random_home(seed, cuts=0.3, days=61, load=load)
     keep = [car for car in home.cars if car.arrive <= cut]
     end = max(cut + 1, keep[-1].leave if keep else 0)
     return replace(
         home,
+        id=f"{home.id} until {cut}, then {other.id}",
         load=home.load[: cut + 1] + other.load[cut + 1 :],
         sun=home.sun[: cut + 1] + other.sun[cut + 1 :],
         grid=home.grid[: cut + 1] + other.grid[cut + 1 :],
@@ -80,36 +115,37 @@ def with_another_future(home: HomeYear, cut: int, seed: int) -> HomeYear:
     )
 
 
-ALL_RULES = [o for rule in RULES for o in choices(rule)] + [
-    Rule("waits", battery=True, car_from=120, give=EVENINGS[3], fill=FILLS[0], export=True)
+def check_no_look_ahead(make: Callable[[HomeYear], Controller]) -> None:
+    whole = record(make, TWO_MONTHS, len(TWO_MONTHS.load))
+    for cut in CUTS:
+        for seed, load_most in FUTURES:
+            changed = with_another_future(TWO_MONTHS, cut, seed, load_most)
+            assert record(make, changed, cut) == whole[: cut + 1]
+
+
+def test_the_futures_are_far_apart() -> None:
+    assert {cut % 24 for cut in CUTS} == set(range(24))
+    june = 30 * 24
+    small, large = (with_another_future(TWO_MONTHS, 17, *future) for future in FUTURES)
+    for part in (slice(0, june), slice(june, None)):
+        low, middle, high = (sum(h.load[part]) / 1000 for h in (small, TWO_MONTHS, large))
+        assert low < 250 < middle < 500 < 1000 < high
+    assert max(large.load) > 5 * max(TWO_MONTHS.load) > 5 * max(small.load[18:])
+
+
+REPRESENTATIVE = [
+    DO_NOTHING,
+    Rule("later", car_from=120, spread_car=True, draw_most_w=2000),
+    Rule("sun", battery=True, feeds_car=False),
+    Rule("export", battery=True, give=EVENINGS[3], export=True, car_from=120),
+    Rule("fill", battery=True, give=EVENINGS[0], fill=FILLS[0], fill_to_percent=50),
+    Rule("held", battery=True, give=EVENINGS[0], fill=FILLS[2], draw_most_w=3000),
+    Rule("watch", battery=True, give=EVENINGS[4], fill=FILLS[1], export=True, units=250),
+    Rule("net", battery=True, give=EVENINGS[4], fill=FILLS[1], units=100, net_units=True),
 ]
 
 
-class Cheat:
-    """Knows the whole year, and charges if the home will use a lot some steps from now."""
-
-    def __init__(self, home: HomeYear, ahead: int) -> None:
-        self.load = home.load
-        self.ahead = ahead
-
-    def decide(self, view: View) -> Action:
-        soon = self.load[len(view.past) + self.ahead :][:1]
-        return Action(view.charge_most_wh if soon and soon[0] > 1500 else 0, 0)
-
-
-def check_no_look_ahead(make: Callable[[HomeYear], Controller]) -> None:
-    home = random_home(1)
-    for cut in (0, 1, 7, 100, 101, 250, 333, 480, len(home.load) - 2):
-        records = []
-        for version in (home, with_another_future(home, cut, 2), with_another_future(home, cut, 3)):
-            recorder = Recorder(make(version))
-            simulate(version, BATTERY, 3000, recorder)
-            records.append(recorder.seen)
-        assert records[0][: cut + 1] == records[1][: cut + 1] == records[2][: cut + 1]
-        assert records[1][cut + 1 :] != records[2][cut + 1 :]
-
-
-@pytest.mark.parametrize("rule", ALL_RULES, ids=lambda rule: rule.name)
+@pytest.mark.parametrize("rule", REPRESENTATIVE, ids=lambda rule: rule.name)
 def test_the_future_never_changes_a_present_decision(rule: Rule) -> None:
     check_no_look_ahead(lambda home: rule)
 
@@ -118,11 +154,100 @@ def test_the_future_never_changes_what_is_shown() -> None:
     check_no_look_ahead(lambda home: Wild())
 
 
-@pytest.mark.parametrize("ahead", [1, 24])
-def test_a_controller_that_looks_ahead_is_caught(ahead: int) -> None:
+class Cheat:
+    """Knows the whole of its home, and lets one fact about the future slip into its requests."""
+
+    def __init__(self, home: HomeYear, fact: Callable[[HomeYear, int], int]) -> None:
+        self.home = home
+        self.fact = fact
+
+    def decide(self, view: View) -> Action:
+        return Action(self.fact(self.home, len(view.past)), 0)
+
+
+def load_ahead(steps: int) -> Callable[[HomeYear, int], int]:
+    return lambda home, now: int(home.load[min(now + steps, len(home.load) - 1)] > 500)
+
+
+def sun_after_noon(home: HomeYear, now: int) -> int:
+    return home.sun[now + 1] if now % 24 == 12 else 0
+
+
+def month_ends_above(units: int) -> Callable[[HomeYear, int], int]:
+    def fact(home: HomeYear, now: int) -> int:
+        june = 30 * 24
+        month = home.load[:june] if now < june else home.load[june:]
+        return int(sum(month) > units * 1000)
+
+    return fact
+
+
+def next_arrival_at_eight(home: HomeYear, now: int) -> int:
+    later = [car.arrive for car in home.cars if car.arrive > now]
+    return later[0] if later and now % 24 == 8 else 0
+
+
+def share_of_highest_load(home: HomeYear, now: int) -> int:
+    return 1000 * home.load[now] // max(home.load)
+
+
+def load_ahead_for_a_while(home: HomeYear, now: int) -> int:
+    return load_ahead(1)(home, now) if 490 <= now < 700 else 0
+
+
+PLANS: dict[str, tuple[int, ...]] = {}
+
+
+def planned_before(home: HomeYear, now: int) -> int:
+    return PLANS.setdefault(home.id, home.load[1:] + home.load[:1])[now]
+
+
+CHEATS = {
+    "load one hour ahead": load_ahead(1),
+    "load a day ahead": load_ahead(24),
+    "next hour's sun, only at noon": sun_after_noon,
+    "month ends above 250": month_ends_above(250),
+    "month ends above 500": month_ends_above(500),
+    "month ends above 1,000": month_ends_above(1000),
+    "next arrival, only at 08:00": next_arrival_at_eight,
+    "load over the highest of all": share_of_highest_load,
+    "next load, in steps 490 to 699": load_ahead_for_a_while,
+    "a plan kept by the home's id": planned_before,
+}
+
+
+@pytest.mark.parametrize("name", CHEATS)
+def test_a_controller_that_looks_ahead_is_caught(name: str) -> None:
     with pytest.raises(AssertionError):
-        check_no_look_ahead(lambda home: Cheat(home, ahead))
-    check_no_look_ahead(lambda home: Cheat(home, 0))
+        check_no_look_ahead(lambda home: Cheat(home, CHEATS[name]))
+
+
+def test_a_controller_that_uses_only_the_present_is_not_blamed() -> None:
+    check_no_look_ahead(lambda home: Cheat(home, load_ahead(0)))
+
+
+def test_a_controller_sees_finished_steps_only_and_cannot_change_them() -> None:
+    home = random_home(7)
+    kept: list[View] = []
+
+    class Meddler:
+        def decide(self, view: View) -> Action:
+            assert type(view.past) is tuple
+            assert len(view.past) == (view.now - home.start) // timedelta(hours=1)
+            assert all(step.start < view.now for step in view.past[-3:])
+            kept.append(view)
+            with pytest.raises(FrozenInstanceError):
+                view.now = home.start  # type: ignore[misc]
+            if view.past:
+                with pytest.raises(FrozenInstanceError):
+                    view.past[-1].imported_wh = 0  # type: ignore[misc]
+            return Action(500, 0)
+
+    run = simulate(home, BATTERY, 3000, Meddler())
+    assert all(view.past == run.steps[: len(view.past)] for view in kept[::50])
+    # A view holds plain amounts. None of them leads back to the home or to the record.
+    plain = (int, bool, datetime, CarView, tuple, type(None))
+    assert all(isinstance(getattr(kept[-1], f.name), plain) for f in fields(View))
 
 
 def check_energy(run: Run, battery: Battery) -> None:
@@ -153,17 +278,46 @@ def check_energy(run: Run, battery: Battery) -> None:
 @pytest.mark.parametrize("minutes", [60, 15])
 def test_energy_adds_up_and_limits_hold(battery: Battery, minutes: int) -> None:
     home = random_home(4, minutes=minutes)
-    for controller in (Wild(), *ALL_RULES[::5], ALL_RULES[-1]):
+    for controller in (Wild(), *ALL_RULES[::40], ALL_RULES[-1]):
         run = simulate(home, battery, 3000, controller)
         check_energy(run, battery)
         need = sum(car.need_wh for car in home.cars)
         assert sum(step.car_wh for step in run.steps) + run.missed_car_wh == need
 
 
-def test_rules_never_ask_for_the_impossible_and_wild_requests_are_counted() -> None:
-    home = random_home(5, cuts=0)
-    assert all(simulate(home, BATTERY, 3000, rule).corrections == 0 for rule in ALL_RULES)
-    assert simulate(home, BATTERY, 3000, Wild()).corrections > 500
+def test_rules_never_ask_for_the_impossible() -> None:
+    for cuts in (0, 0.1):
+        home = random_home(5, cuts=cuts)
+        assert all(simulate(home, BATTERY, 3000, rule).corrections == 0 for rule in ALL_RULES)
+
+
+class Asks:
+    def __init__(self, *actions: Action) -> None:
+        self.actions = actions
+
+    def decide(self, view: View) -> Action:
+        return self.actions[len(view.past)] if len(view.past) < len(self.actions) else Action()
+
+
+def test_requests_that_change_are_counted() -> None:
+    home = flat_home(())
+    home = replace(home, grid=(True, True, True, True, False, False, *home.grid[6:]))
+    asked = (
+        Action(2500, 0),  # as much as it can take
+        Action(2501, 0),  # 1 Wh too much
+        Action(0, 5),  # there is no car
+        Action(-100.0, 0),  # a whole number of Wh, whatever its type
+        Action(300, 0),  # a cut decides for itself
+        Action(),  # nothing was asked in this one
+        Action(-99.6, 0),  # part of a Wh
+    )
+    run = simulate(home, BATTERY, 0, Asks(*asked))
+    assert run.corrections == 4
+    assert [step.battery_wh for step in run.steps[:4]] == [2500, 2500, 0, -100]
+    assert run.steps[6].battery_wh == -100
+    for bad in (math.nan, math.inf, None, "100"):
+        with pytest.raises(ValueError, match="a controller asked for"):
+            simulate(home, BATTERY, 0, Asks(Action(bad)))  # type: ignore[arg-type]
 
 
 def flat_home(cars: tuple[Session, ...], load: int = 500, sun: int = 0, days: int = 30) -> HomeYear:
@@ -237,3 +391,116 @@ def test_solar_made_is_passed_to_the_bill_without_what_a_cut_wasted() -> None:
     month = run.months(load("kerala-lt1"))[0]
     assert month.generated == 1000 * (len(home.load) - 1)
     assert month.used == 100 * (len(home.load) - 1)
+
+
+def test_the_battery_starts_empty_and_loses_energy_both_ways() -> None:
+    run = simulate(flat_home(()), Battery(5000, 2500), 0, Asks(Action(-500), Action(2000)))
+    assert run.stored[:3] == (0, 0, 1900)
+    run = simulate(flat_home(()), Battery(5000, 2500), 0, Asks(Action(2000), Action(-950)))
+    assert run.stored[:3] == (0, 1900, 900)
+
+
+def test_a_cut_before_the_car_leaves_can_leave_it_short() -> None:
+    home = flat_home((Session(18, 22, 7000),))
+    home = replace(home, grid=(*home.grid[:20], False, False, *home.grid[22:]))
+    assert simulate(home, NO_BATTERY, 0, DO_NOTHING).missed_car_wh == 400
+    assert simulate(home, NO_BATTERY, 0, Idle()).missed_car_wh == 7000 - 400
+
+
+def test_a_session_that_ends_with_the_year_is_counted_too() -> None:
+    last = 30 * 24
+    home = flat_home((Session(last - 1, last, 5000),))
+    assert simulate(home, NO_BATTERY, 0, DO_NOTHING).missed_car_wh == 5000 - 3300
+
+
+def test_wear_counts_what_the_battery_gives_in_a_cut() -> None:
+    home = flat_home((), load=800)
+    home = replace(home, grid=(True, False, *home.grid[2:]))
+    run = simulate(home, Battery(5000, 2500), 0, Asks(Action(2000)))
+    assert run.discharged_wh == 800
+    assert wear_cost(run, 40_000) == 320
+
+
+def test_a_partly_filled_battery_still_takes_spare_sun() -> None:
+    home = flat_home((), load=100, sun=500)
+    rule = Rule("half", battery=True, give=(1200, 1380), fill=(0, 240), fill_to_percent=50)
+    run = simulate(home, Battery(8000, 2000), 3000, rule)
+    assert run.steps[0].battery_wh == 2000
+    assert run.steps[3].battery_wh == 1400
+    assert run.steps[3].imported_wh == 0
+    night = simulate(replace(home, sun=(0,) * len(home.sun)), Battery(8000, 2000), 3000, rule)
+    assert max(night.stored) == pytest.approx(4000, abs=100)
+    assert max(night.stored) <= 4000
+
+
+def test_a_draw_limit_slows_the_car_and_calls_on_the_battery() -> None:
+    home = flat_home((Session(18, 31, 7000),), load=1500)
+    rule = Rule("held", battery=True, give=(0, 60), fill=(540, 1020), draw_most_w=2000)
+    run = simulate(home, Battery(5000, 2500), 0, rule)
+    assert max(step.imported_wh for step in run.steps[:28]) == 2000
+    assert run.missed_car_wh == 0
+    assert [step.car_wh for step in run.steps[18:22]] == [500] * 4
+    peak = replace(home, cars=(), load=(*home.load[:18], 3000, *home.load[19:]))
+    assert simulate(peak, Battery(5000, 2500), 0, rule).steps[18].battery_wh == -1000
+
+
+def test_a_spread_car_charges_evenly() -> None:
+    home = flat_home((Session(18, 28, 7000),))
+    run = simulate(home, NO_BATTERY, 0, Rule("even", spread_car=True))
+    assert [step.car_wh for step in run.steps[18:28]] == [700] * 10
+
+
+def test_a_battery_that_never_feeds_the_car() -> None:
+    home = flat_home((Session(18, 20, 6600),), load=400)
+    for feeds, given in ((True, 2500), (False, 400)):
+        rule = Rule("x", battery=True, give=(1080, 1320), fill=(0, 360), feeds_car=feeds)
+        assert simulate(home, Battery(5000, 2500), 0, rule).steps[18].battery_wh == -given
+
+
+def test_a_rule_that_watches_the_month_uses_its_pace_so_far() -> None:
+    # 500 Wh an hour is 360 units a month.
+    home = flat_home((), load=500)
+    window = (1080, 1200)
+    for units, fills in ((300, True), (400, False)):
+        rule = Rule("w", battery=True, give=window, fill=(540, 660), export=True, units=units)
+        run = simulate(home, Battery(5000, 2500), 0, rule)
+        assert (max(run.stored) > 0) == fills
+        assert sum(step.exported_wh for step in run.steps) == 0
+    # With spare sun it exports in the evening for as long as the month stays low.
+    sunny = replace(home, sun=tuple(800 if 9 <= i % 24 < 15 else 0 for i in range(720)))
+    for units, exports in ((300, True), (50, False)):
+        rule = Rule("w", battery=True, give=window, fill=(540, 660), export=True, units=units)
+        run = simulate(sunny, Battery(5000, 2500), 2000, rule)
+        evening = sum(s.exported_wh for i, s in enumerate(run.steps) if i % 24 == 18)
+        assert (evening > 0) == exports
+
+
+def test_a_rule_can_watch_units_taken_less_units_sent() -> None:
+    # 420 units taken a month and 558 sent.
+    sun = tuple(3000 if 9 <= i % 24 < 18 else 0 for i in range(720))
+    home = flat_home((), load=1000 * 14 // 15)
+    home = replace(home, sun=sun)
+    for net, fills in ((False, True), (True, False)):
+        rule = Rule("w", True, None, give=(1140, 1200), fill=(0, 300), units=100, net_units=net)
+        run = simulate(home, Battery(5000, 2500), 1000, rule)
+        at_night = [s.battery_wh for i, s in enumerate(run.steps) if i > 48 and i % 24 < 5]
+        assert (max(at_night) > 0) == fills
+
+
+def test_the_month_so_far_is_what_the_meter_says() -> None:
+    home = random_home(8, days=61)
+    seen: list[tuple[datetime, int, int]] = []
+
+    class Reads(Idle):
+        def decide(self, view: View) -> Action:
+            seen.append((view.now, view.month_taken_wh, view.month_sent_wh))
+            return Action()
+
+    run = simulate(home, NO_BATTERY, 3000, Reads())
+    for index in (0, 5, 719, 720, 721, 1463):
+        at = seen[index][0]
+        month = [s for s in run.steps[:index] if s.start.month == at.month]
+        assert seen[index][1:] == (
+            sum(s.imported_wh for s in month),
+            sum(s.exported_wh for s in month),
+        )

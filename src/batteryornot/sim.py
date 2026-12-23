@@ -5,7 +5,7 @@ asks for is applied within what the battery, the car and the grid can do. Any re
 changed is counted.
 """
 
-from collections.abc import Sequence
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import groupby
@@ -45,19 +45,6 @@ class Past:
     grid: bool
 
 
-class History(Sequence[Past]):
-    """Read-only. The simulator adds a step only once it is over."""
-
-    def __init__(self, steps: list[Past]) -> None:
-        self._steps = steps
-
-    def __len__(self) -> int:
-        return len(self._steps)
-
-    def __getitem__(self, index):  # type: ignore[no-untyped-def]
-        return self._steps[index]
-
-
 @dataclass(frozen=True)
 class View:
     """Everything a controller may know when it decides."""
@@ -72,8 +59,13 @@ class View:
     """The most the battery can take from the house in this step."""
     discharge_most_wh: int
     """The most the battery can give the house in this step."""
+    capacity_wh: int
     car: CarView | None
-    past: Sequence[Past]
+    month_taken_wh: int
+    """Taken from the grid this month, before this step. A home can read it off its meter."""
+    month_sent_wh: int
+    past: tuple[Past, ...]
+    """The steps that are over. A copy, so that a controller can't change what is billed."""
 
 
 @dataclass(frozen=True)
@@ -81,6 +73,13 @@ class Action:
     battery_wh: int = 0
     """Above zero charges the battery and below zero discharges it, as seen by the house."""
     car_wh: int = 0
+
+
+def whole(asked: float) -> int:
+    """A request in whole Wh. A solver sends fractions. Something that is no amount is an error."""
+    if not isinstance(asked, int | float) or not math.isfinite(asked):
+        raise ValueError(f"a controller asked for {asked!r}")
+    return round(asked)
 
 
 class Controller(Protocol):
@@ -96,7 +95,9 @@ class Run:
     unserved: tuple[int, ...]
     wasted: tuple[int, ...]
     corrections: int
+    """Steps in which a request was not carried out exactly as asked."""
     missed_car_wh: int
+    """Energy the car still needed when it left."""
 
     @property
     def discharged_wh(self) -> int:
@@ -139,7 +140,7 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
     minutes = home.minutes
     car_most = CAR_W * minutes // 60
     past: list[Past] = []
-    history = History(past)
+    taken = sent = 0
     stored = [0]
     unserved, wasted = [], []
     corrections = missed = need = 0
@@ -154,6 +155,8 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
             session = waiting.pop()
             need = session.need_wh
         now = home.start + timedelta(minutes=minutes * index)
+        if now.day == 1 and now.hour == now.minute == 0:
+            taken = sent = 0
         solar = sun * solar_w // 1000
         have = stored[-1]
         car = None
@@ -165,13 +168,27 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
             car = CarView(need, leaves, most, must)
         fill = charge_most(battery, have, minutes)
         give = discharge_most(battery, have, minutes)
-        view = View(now, minutes, load, solar, grid, have, fill, give, car, history)
+        view = View(
+            now,
+            minutes,
+            load,
+            solar,
+            grid,
+            have,
+            fill,
+            give,
+            battery.capacity_wh,
+            car,
+            taken,
+            sent,
+            tuple(past),
+        )
         asked = controller.decide(view)
+        car_asked, battery_asked = whole(asked.car_wh), whole(asked.battery_wh)
 
         if grid:
-            charged = clamp(asked.car_wh, car.must_wh, car.most_wh) if car else 0
-            moved = clamp(asked.battery_wh, -give, fill)
-            corrections += Action(moved, charged) != asked
+            charged = clamp(car_asked, car.must_wh, car.most_wh) if car else 0
+            moved = clamp(battery_asked, -give, fill)
             net = load + charged + moved - solar
             imported, exported = max(net, 0), max(-net, 0)
             unserved.append(0)
@@ -184,7 +201,10 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
             moved = clamp(-short, -give, fill)
             unserved.append(max(short + moved, 0))
             wasted.append(max(-short - moved, 0) if battery.capacity_wh else solar)
+        # In a cut nothing is asked of a controller, so asking for nothing is not a wrong request.
+        corrections += Action(moved, charged) != asked and (grid or asked != Action())
         need -= charged
+        taken, sent = taken + imported, sent + exported
         stored.append(after(battery, have, moved))
         past.append(Past(now, load, solar, charged, moved, imported, exported, grid))
     if session:
@@ -205,9 +225,14 @@ class Score:
         return self.bill.total + self.wear_paise
 
 
+def wear_cost(run: Run, rate: int) -> int:
+    """Wear in paise, at a rate for each kWh that the battery gave, in cuts as well."""
+    return rounded(run.discharged_wh * rate, 100_000)
+
+
 def score(
     run: Run, home: Home, tariff: Tariff, wear_rate: int, choices: Choices | None = None
 ) -> Score:
     """The year's bills, plus wear at a rate for each kWh the battery gives."""
     bills = year(run.months(tariff), home, tariff, choices)
-    return Score(bills, rounded(run.discharged_wh * wear_rate, 100_000))
+    return Score(bills, wear_cost(run, wear_rate))

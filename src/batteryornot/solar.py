@@ -4,7 +4,8 @@ Weather is from NASA POWER: sunlight on level ground, air temperature and wind. 
 direct and scattered parts of sunlight, but at the places we checked they add up to 5% to 8% less
 than its total. So the total is split here with the published Erbs formula.
 
-The panels face the equator at a fixed tilt. One fixed loss stands for shading, dirt and ageing.
+The panels face the equator at a fixed tilt. One fixed loss stands for wiring, the
+inverter, dirt and mismatch. Shading and ageing are not counted.
 """
 
 import json

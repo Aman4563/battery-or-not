@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -7,10 +8,19 @@ from typer.testing import CliRunner
 from batteryornot import rules
 from batteryornot.bill import Choices, Home
 from batteryornot.cli import app, show
-from batteryornot.compare import Comparison, Reading, compare, example_home, split
-from batteryornot.home import Battery, HomeYear, simulated_home
-from batteryornot.rules import DO_NOTHING, RULES, STORE_SUN, Rule, choices, tune
-from batteryornot.tariff import load, tariff_ids
+from batteryornot.compare import (
+    Comparison,
+    Measured,
+    Reading,
+    caveats,
+    compare,
+    example_home,
+    split,
+)
+from batteryornot.home import Battery, HomeYear, Session, simulated_home
+from batteryornot.rules import DO_NOTHING, RULES, STORE_SUN, Rule, tune
+from batteryornot.sim import score, simulate
+from batteryornot.tariff import Tariff, load, tariff_ids
 
 DAYS = 61
 SUN = [0] * 7 + [100, 300, 500, 650, 700, 650, 500, 300, 100] + [0] * 8
@@ -33,7 +43,7 @@ def test_the_split_depends_only_on_names() -> None:
         split([made[0], made[0]])
 
 
-def test_hours_are_chosen_on_the_training_homes_only() -> None:
+def test_settings_are_chosen_on_the_training_homes_only() -> None:
     training, others = split(homes(6, 1))
     asked = set()
 
@@ -50,64 +60,248 @@ def test_hours_are_chosen_on_the_training_homes_only() -> None:
         tune([], cost)
 
 
-def test_changing_the_other_homes_never_changes_the_chosen_hours() -> None:
+def test_the_car_and_the_battery_are_tuned_together_for_each_rule() -> None:
+    late, early = rules.EVENINGS[7], rules.EVENINGS[0]
+
+    def cost(rule: Rule, home: HomeYear) -> int:
+        if not rule.battery:
+            return 5 if rule.car_from == 0 else 9
+        if rule.export:
+            return 1 if rule.car_from == 120 else 9
+        # Neither change helps alone. Only both together do.
+        both = rule.car_from == 23 * 60 and rule.give == late
+        return 1 if both else 5 if rule.car_from is None and rule.give == early else 9
+
+    found = tune(homes(1, 1), cost)
+    assert found["charge the car later"].car_from == 0
+    assert found["export in the evening"].car_from == 120
+    save = found["save the battery for the evening"]
+    assert (save.car_from, save.give) == (23 * 60, late)
+
+
+def test_tuning_goes_round_again_until_nothing_gets_cheaper() -> None:
+    """The best hours change once the battery stops feeding the car."""
+    late, early = rules.EVENINGS[7], rules.EVENINGS[0]
+
+    def cost(rule: Rule, home: HomeYear) -> int:
+        if rule.feeds_car:
+            return 5 if rule.give == early else 9
+        return 4 if rule.give == early else 1 if rule.give == late else 9
+
+    save = tune(homes(1, 1), cost)["save the battery for the evening"]
+    assert (save.feeds_car, save.give) == (False, late)
+
+
+def test_every_other_setting_is_tuned_too() -> None:
+    wanted = {
+        "spread_car": True,
+        "draw_most_w": 3000,
+        "feeds_car": False,
+        "fill_to_percent": 25,
+        "units": 400,
+        "net_units": True,
+    }
+
+    def cost(rule: Rule, home: HomeYear) -> int:
+        return sum(getattr(rule, name) != value for name, value in wanted.items())
+
+    found = tune(homes(1, 1), cost)
+    assert cost(found["watch the month's units"], homes(1, 1)[0]) == 0
+    assert found["store spare sun"].draw_most_w == 3000
+    assert found["store spare sun"].units is None
+    assert found["do nothing"] == DO_NOTHING
+
+
+def test_a_refused_setting_is_never_chosen() -> None:
+    def cost(rule: Rule, home: HomeYear) -> int | None:
+        return None if rule.spread_car else 5
+
+    assert not any(rule.spread_car for rule in tune(homes(2, 1), cost).values())
+
+
+FEW = (DO_NOTHING, STORE_SUN, rules.CAR_LATER)
+HOME_BATTERY = Battery(5000, 2500)
+
+
+def test_changing_the_other_homes_never_changes_what_is_chosen() -> None:
     tariff, made = load("bihar-ds2"), homes(4)
     training, _ = split(made)
     kept = {home.id for home in training}
     changed = [h if h.id in kept else replace(h, load=tuple(w * 3 for w in h.load)) for h in made]
-    home, battery = example_home(tariff), Battery(5000, 2500)
-    first = compare(made, home, battery, tariff, 40_000)
-    second = compare(changed, home, battery, tariff, 40_000)
-    assert [r.rules for r in first.readings] == [r.rules for r in second.readings]
-    assert [r.paise for r in first.readings] != [r.paise for r in second.readings]
+    home = example_home(tariff)
+    first = compare(made, home, HOME_BATTERY, tariff, 40_000, FEW)
+    second = compare(changed, home, HOME_BATTERY, tariff, 40_000, FEW)
+    for a, b in zip(first.readings, second.readings, strict=True):
+        assert [m.rule for m in a.rules] == [m.rule for m in b.rules]
+        assert (a.without, a.best) == (b.without, b.best)
+        assert [m.paise for m in a.rules] != [m.paise for m in b.rules]
     assert first.simulated == ("car sessions", "household use")
 
 
-def test_only_battery_rules_have_settings_to_try() -> None:
-    assert choices(DO_NOTHING) == [DO_NOTHING]
-    assert choices(STORE_SUN) == [STORE_SUN]
-    assert len(choices(rules.EXPORT_AT_PEAK)) == len(rules.EVENINGS)
-    assert len(choices(rules.FILL_WHEN_CHEAP)) == len(rules.EVENINGS) * len(rules.FILLS)
+def test_the_rule_is_chosen_on_training_homes_even_if_another_does_better_elsewhere() -> None:
+    """The training home never uses its battery well, and the other home would."""
+    tariff = load("kerala-lt1")
+    made = homes(2)
+    training, others = split(made)
+    # Sun for the training home only by day, when it uses it all. The other home has it to spare.
+    busy = replace(training[0], load=tuple(4000 for _ in training[0].load), cars=())
+    idle = replace(
+        others[0], load=tuple(3000 if i % 24 >= 18 else 0 for i in range(len(busy.load))), cars=()
+    )
+    home = example_home(tariff, "kerala-2025-net-billing")
+    [reading] = compare([busy, idle], home, HOME_BATTERY, tariff, 0, FEW).readings
+    assert not reading[reading.best].rule.battery
+    stored, chosen = reading["store spare sun"].paise, reading[reading.best].paise
+    assert stored is not None and chosen is not None and stored < chosen
+    assert reading.battery_saves == 0
+
+
+def test_the_comparison_adds_up() -> None:
+    tariff, made = load("bihar-ds2"), homes(4)
+    home = example_home(tariff)
+    result = compare(made, home, HOME_BATTERY, tariff, 40_000, FEW)
+    _, others = split(made)
+    for reading in result.readings:
+        rule = reading["store spare sun"].rule
+        runs = [simulate(one, HOME_BATTERY, 3000, rule) for one in others]
+        costs = [score(run, reading.home, tariff, 40_000, reading.choices).total for run in runs]
+        assert reading["store spare sun"].paise == sum(costs) // 2
 
 
 @pytest.mark.parametrize("tariff_id", tariff_ids())
 def test_every_tariff_can_be_compared(tariff_id: str) -> None:
     tariff = load(tariff_id)
-    result = compare(homes(2, 30), example_home(tariff), Battery(5000, 2500), tariff, 40_000)
+    some = (DO_NOTHING, STORE_SUN, rules.EXPORT_AT_PEAK)
+    result = compare(homes(2, 30), example_home(tariff), HOME_BATTERY, tariff, 40_000, some)
     assert {r.home.scheme for r in result.readings} == {
         s.id for s in tariff.solar if s.kind == "net_metering"
     }
     for reading in result.readings:
-        assert set(reading.paise) == {rule.name for rule in RULES}
-        without = min(reading.paise["do nothing"], reading.paise["charge the car later"])
-        with_one = min(
-            paise for name, paise in reading.paise.items() if reading.rules[name].battery
-        )
-        assert reading.battery_saves == without - with_one
+        assert {m.rule.name for m in reading.rules} == {rule.name for rule in some}
 
 
-def comparison(*saves: int) -> Comparison:
-    home = Home("single_phase", 3000, 3000, "any")
-    readings = tuple(Reading(home, Choices(), {}, {"do nothing": 5}, amount) for amount in saves)
-    return Comparison(readings, ("household use",))
+def test_a_rule_that_leaves_the_car_short_is_refused() -> None:
+    tariff = load("bihar-ds2")
+    made = [replace(h, cars=(Session(18, 30, 9000),)) for h in homes(2, 30)]
+    # Whoever waits for the last hours loses them to a cut.
+    made = [replace(h, grid=(*h.grid[:26], *[False] * 4, *h.grid[30:])) for h in made]
+    waits = replace(rules.CAR_LATER, name="waits", car_from=120)
+    runs = [simulate(made[0], HOME_BATTERY, 3000, rule) for rule in (DO_NOTHING, waits)]
+    assert [run.missed_car_wh for run in runs] == [0, 9000]
+    home = example_home(tariff)
+    result = compare(made, home, HOME_BATTERY, tariff, 40_000, (DO_NOTHING, waits))
+    for reading in result.readings:
+        # The refused setting has the lowest bill, and is still not chosen.
+        assert reading["waits"].rule.car_from != 120
+        assert reading["waits"].missed_car_wh == 0
+        assert reading["do nothing"].unserved_wh > 0
+
+
+HOME = Home("single_phase", 3000, 3000, "any")
+
+
+def reading(saves: int | None) -> Reading:
+    best = None if saves is None else 100_000 - saves
+    measured = (Measured(DO_NOTHING, 100_000, 0, 0), Measured(STORE_SUN, best, 1500, 2500))
+    return Reading(HOME, Choices(), measured, DO_NOTHING.name, STORE_SUN.name)
+
+
+def comparison(*saves: int | None) -> Comparison:
+    return Comparison(tuple(map(reading, saves)), ("household use",), ("A caveat.",))
 
 
 @pytest.mark.parametrize(
-    ("saves", "agree"), [((5, 9), True), ((-5, 0), True), ((5, -1), False), ((5, 0), False)]
+    ("saves", "agree"),
+    [
+        ((5, 9), True),
+        ((-5, 0), True),
+        ((5, -1), False),
+        ((5, 0), False),
+        ((5, None), False),
+        ((None, None), False),
+    ],
 )
-def test_readings_agree_only_if_all_point_the_same_way(saves: tuple[int, ...], agree: bool) -> None:
+def test_readings_agree_only_if_all_point_the_same_way(
+    saves: tuple[int | None, ...], agree: bool
+) -> None:
+    assert [r.battery_saves for r in comparison(*saves).readings] == list(saves)
     assert comparison(*saves).agree == agree
 
 
 def test_the_output_says_what_is_made_up_and_what_depends(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    show(comparison(500, -500))
+    show(comparison(50_000, -20_000))
     text = capsys.readouterr().out
     assert text.startswith("SIMULATED: household use.")
+    assert "- A caveat." in text
     assert "It depends on the reading" in text
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    assert [line for line in lines if line.startswith("the battery saves")] == [
+        "the battery saves 500",
+        "the battery saves -200",
+    ]
+    assert "the car missed 1.5 kWh, and 2.5 kWh of use had no power" in lines
     show(comparison(500, 700))
     assert "It depends" not in capsys.readouterr().out
+    show(comparison(None))
+    text = capsys.readouterr().out
+    assert "refused" in text
+    assert "no answer" in text
+
+
+def test_caveats_name_what_could_change_the_answer() -> None:
+    said = {}
+    for tariff_id in tariff_ids():
+        tariff = load(tariff_id)
+        said[tariff_id] = " ".join(caveats(example_home(tariff), HOME_BATTERY, tariff, 60))
+        assert "3 kW of solar, a battery of 5 kWh and 2.5 kW" in said[tariff_id]
+    assert "subsidy" in said["bihar-ds2"]
+    assert "averages over 60 minutes" in said["bihar-ds2"]
+    assert "averages" not in said["kerala-lt1"]
+    assert "in dispute" in said["kerala-lt1"]
+    assert "Net billing" in said["kerala-lt1"] or "net billing" in said["kerala-lt1"]
+
+
+def test_the_command_passes_on_what_it_was_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".cache/solar").mkdir(parents=True)
+    (tmp_path / ".cache/solar/kerala.json").write_text("{}")
+    asked: list[tuple[Home, Battery, int, int]] = []
+
+    def fake(
+        made: list[HomeYear], home: Home, battery: Battery, tariff: Tariff, wear: int
+    ) -> Comparison:
+        asked.append((home, battery, wear, len(made)))
+        return comparison(100)
+
+    monkeypatch.setattr("batteryornot.cli.read_power", lambda _: (None, []))
+    monkeypatch.setattr("batteryornot.cli.sun_year", lambda *_: (SUN * 365, [30.0] * 8760))
+    monkeypatch.setattr("batteryornot.cli.compare", fake)
+    billing = "kerala-2025-net-billing"
+    command = ["compare", "kerala-lt1", "--homes", "3", "--wear", "2.5", "--scheme", billing]
+    result = CliRunner().invoke(app, command)
+    assert result.exit_code == 0, result.output
+    [(home, battery, wear, count)] = asked
+    assert (home.scheme, battery, count) == (billing, HOME_BATTERY, 3)
+    # Rs 2.50 for each kWh, in ten-thousandths of a rupee.
+    assert wear == 25_000
+    assert "Kochi, the year from April 2020" in result.output
+    assert CliRunner().invoke(app, ["compare", "kerala-lt1", "--scheme", "x"]).exit_code == 2
+
+
+def test_settings_are_told_in_words() -> None:
+    told = replace(
+        rules.WATCH_UNITS, car_from=0, spread_car=True, draw_most_w=2500, feeds_car=False
+    )
+    assert told.settings == (
+        "car waits from 17:00 to 00:00, car charged evenly, grid draw held under 2.5 kW, battery "
+        "serves 17:00 to 22:00, battery never feeds the car, fills to 100% from 09:00 to 17:00, "
+        "watches for 250 units a month"
+    )
+    assert DO_NOTHING.settings == "no settings"
 
 
 def test_compare_needs_a_known_tariff_and_the_weather(

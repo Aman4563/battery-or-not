@@ -1,5 +1,6 @@
 import json
 import math
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -61,6 +62,43 @@ def test_level_panels_get_level_sunlight() -> None:
     assert on_panel(KOCHI, hour(700), 0) == pytest.approx(700)
 
 
+def test_output_by_hand() -> None:
+    # At the equator the panels lie level. Air this cold keeps the cells at 25 C, so only the fixed
+    # loss of 14% is left: 800 x 0.86.
+    air = 25 - 800 / (25 + 6.84)
+    assert output(Place(0, 76.27), [hour(800, air=air)], 1000) == [688]
+
+
+def test_the_sun_is_taken_at_the_middle_of_the_hour() -> None:
+    # On this day and at this place the sun is highest at 12:30 UTC. The hours from 08:00 and from
+    # 16:00 are then the same distance from noon.
+    def light(at: int) -> float:
+        one = Hour(datetime(2025, 12, 21, at, tzinfo=UTC), 200.0, 20.0, 2.0)
+        return on_panel(Place(25.59, -8.0), one, math.radians(25.59))
+
+    assert light(8) == pytest.approx(light(16), rel=0.01)
+    assert light(9) == pytest.approx(light(15), rel=0.01)
+    assert light(8) > 1.02 * light(9)
+
+
+@pytest.mark.parametrize("north", [1, -1])
+def test_panels_face_the_winter_sun_at_noon(north: int) -> None:
+    """At 25.59 degrees in winter the noon sun is 41 degrees up. Panels at that tilt meet it at
+    sin(41 + 25.59) = 0.918 and level ones at sin(41) = 0.656.
+    """
+    day = datetime(2025, 12 if north > 0 else 6, 21, 6, tzinfo=UTC)
+    place = Place(north * 25.59, 85.14)
+    one = Hour(day, 550.0, 20.0, 2.0)
+    share = scattered_share(550.0, math.radians(41), day.timetuple().tm_yday)
+    tilt = math.radians(25.59)
+    by_hand = 550 * (
+        (1 - share) * 0.918 / 0.656 + share * (1 + math.cos(tilt)) / 2 + 0.1 * (1 - math.cos(tilt))
+    )
+    assert on_panel(place, one, tilt) == pytest.approx(by_hand, rel=0.02)
+    level = output(Place(0.0, 85.14), [one], 1000)[0]
+    assert output(place, [one], 1000)[0] > 1.1 * level
+
+
 def test_a_low_sun_does_not_blow_up() -> None:
     for at in range(24):
         assert on_panel(KOCHI, hour(30, at=at), math.radians(10)) < 60
@@ -109,6 +147,10 @@ def test_a_year_starts_at_local_midnight_and_covers_365_days() -> None:
     lit = [h for h in range(24) if made[h]]
     assert lit == list(range(7, 18))
     assert made[7] < made[8] and made[17] < made[16]
+    # This year from April holds a 29 February.
+    leap = [replace(h, start=h.start + timedelta(days=3 * 365)) for h in hours]
+    leap += [replace(leap[-1], start=leap[-1].start + timedelta(hours=i + 1)) for i in range(24)]
+    assert len(sun_year(place, leap, date(2023, 4, 1))[0]) == 366 * 24
     with pytest.raises(ValueError, match="does not cover"):
         sun_year(place, hours[: 24 * 200], date(2020, 4, 1))
 

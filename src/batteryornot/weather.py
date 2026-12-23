@@ -2,6 +2,7 @@
 
 import urllib.parse
 import urllib.request
+from datetime import date
 
 from batteryornot.solar import SOURCES, Place
 
@@ -11,7 +12,8 @@ PLACES = {
     "bihar": Place(25.59, 85.14),
     "maharashtra": Place(18.52, 73.86),
 }
-"""Kochi, Patna and Pune."""
+CITIES = {"kerala": "Kochi", "bihar": "Patna", "maharashtra": "Pune"}
+SUN_FROM = date(2020, 4, 1)
 FIRST, LAST = "20200331", "20210401"
 """April 2020 to March 2021, with a day on each side for the change from UTC."""
 
