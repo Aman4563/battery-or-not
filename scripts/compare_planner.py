@@ -89,6 +89,7 @@ def main() -> None:
     options.add_argument("--homes", type=int, default=4)
     options.add_argument("--wear", type=float, default=4.0)
     options.add_argument("--workers", type=int, default=2)
+    options.add_argument("--readings", type=int, nargs="*", help="Plan for these only, from 0.")
     asked = options.parse_args()
     tariff = load(asked.tariff)
     place, hours = read_power((CACHE / f"{asked.tariff.split('-')[0]}.json").read_bytes())
@@ -102,7 +103,9 @@ def main() -> None:
     result = compare(made_up, home, BATTERY, tariff, round(asked.wear * SCALE))
     _, others = split(made_up)
     with ProcessPoolExecutor(asked.workers) as pool:
-        for reading in result.readings:
+        for number, reading in enumerate(result.readings):
+            if asked.readings is not None and number not in asked.readings:
+                continue
             jobs = [(asked.tariff, reading, asked.wear, one) for one in others]
             results = list(pool.map(run_planner, jobs))
             print(*report(asked.tariff, reading, asked.wear, others, results), sep="\n", flush=True)
