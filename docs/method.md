@@ -30,17 +30,26 @@ charge on its connected load instead.
 
 ## Where the documents leave a choice
 
-A battery must not look better because of a guess. So where a document can be read in more than one way,
-the default is the reading that is worse for a battery, and the other is a setting. `ways()` lists every
-reading that could change a home's bill. An answer has to hold for all of them, or it is "it depends".
+A battery must not look better because of a guess. No single way to read the rules is the cautious one:
+the reading that is worse for a battery in one home can be better for it in another. So an answer has to
+hold under **every** reading that `ways()` lists for the home, or it is "it depends".
 
-| Open point | Default | Other setting | The default favours a battery? |
-|---|---|---|---|
-| Which hours left-over solar units cancel first (Bihar's any-hour reading, Maharashtra, Kerala's 2025 rules within each part of the day) | The dearest | The cheapest | No |
-| Kerala, 2020 rules: what unused units earn on 31 March | The last rate found, Rs 3.26 for 2024-25 | Nothing | No |
-| Maharashtra, load above 10 kW: whether the grid support charge has started | It has | Not yet, and 12% of exports are kept | No. The charge is on units made, which a battery doesn't change |
-| Bihar: whether solar units can cancel use outside the off-peak hours | None. `ways()` lists both readings | | The off-peak reading favours it strongly |
-| Kerala: which solar rules apply | None. `ways()` lists both sets | | It depends on the home |
+One bill on its own uses one reading, and says which. That is only an example.
+
+| Open point | Readings |
+|---|---|
+| Which hours left-over solar units cancel first: Bihar's any-hour rule, Maharashtra, and Kerala's 2025 rules within each part of the day | The dearest, or the cheapest |
+| Bihar: whether solar units can cancel use outside the off-peak hours | No, or yes |
+| Kerala: which solar rules apply | The 2025 rules, or the 2020 rules. A home that one of them has no place for gets no answer |
+| Kerala, 2020 rules: what unused units earn on 31 March | The last rate found, Rs 3.26 for 2024-25, or nothing |
+| Kerala, 2025 rules: whether the 2% banking charge is taken in March, just before the year-end payment | No, or yes |
+| Maharashtra, load above 10 kW: whether the grid support charge has started | Yes, or not yet, with 12% of exports kept until then |
+
+Net billing is a scheme that a home chooses. It is not a reading of net metering.
+
+An example from Maharashtra: a home has 150 units banked and uses 50 in the solar hours, 200 in the
+evening and 150 at night. A battery moves 60 evening units to 66 in the solar hours. The month then costs
+Rs 21.23 more if the dearest hours are cancelled first, and Rs 86.30 more if the cheapest are.
 
 ## Our other assumptions
 
@@ -52,12 +61,11 @@ reading that could change a home's bill. An answer has to hold for all of them, 
 | Rebates for paying early or online are not counted | Slightly yes |
 | Bihar's unused units lapse on 31 March, as the rule says. A draft would pay for them | Yes, if the draft passes |
 | Energy lost in a battery counts as use, for Kerala's fixed charge | No |
-| Kerala, 2025 rules: the 2% banking charge is not taken in March, because the year-end payment comes first | No |
 | Kerala: time-of-day prices apply in each month that is billed for more than 250 units, if the home is on them. The supplier looks at six months to put a home on them | Unclear |
 | Kerala: every bill is for one month. Homes without solar are billed every two months | Unclear |
 | A slab counts watt-hours. A meter may drop the part unit | Unclear, and small |
 | Peak demand is the average over one step, so short peaks are missed. This matters in Bihar | Unclear |
-| Maharashtra: the 12% is taken from every plant. Plants from before 30 March 2020 are exempt | Yes, for those homes only |
+| Maharashtra: the 12% is taken from every unit sent out, before exports are set against use in the same hours. The order says "from the energy injected into the grid". Taken after, a home would lose less | Yes |
 | Maharashtra: no duty is added to the grid support charge | No effect |
 | Kerala: part of a kW counts as a whole one in the charge on connected load | No effect |
 

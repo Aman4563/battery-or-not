@@ -309,7 +309,8 @@
    "236.80",
    "435.00",
    "215.00",
-   "288.19"
+   "288.19",
+   "0.00"
   ],
   "total": "2089.39",
   "bank_after_wh": 0,
@@ -337,6 +338,178 @@
    "109.76"
   ],
   "total": "795.76",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home with solar from before 30 March 2020: nothing kept",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 12,
+   "on_time_of_day": true,
+   "solar_kw": 12,
+   "scheme": "maharashtra-2019-net-metering",
+   "earlier_solar": true
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 300,
+   "00:00": 150
+  },
+  "exported": {
+   "09:00": 400
+  },
+  "generated": 1000,
+  "choices": {
+   "grid_support": "not_yet"
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "350 left over; 450 - 350 = 100; 396.00; wheeling 160; fixed 650; 16% of 1206 = 192.96",
+  "lines": [
+   "396.00",
+   "160.00",
+   "435.00",
+   "215.00",
+   "192.96"
+  ],
+  "total": "1398.96",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "150 banked, dear hours first",
+  "home": {
+   "phase": "single_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 200,
+   "00:00": 150
+  },
+  "exported": {},
+  "choices": {
+   "cancel_first": "dear"
+  },
+  "peak_kw": 1,
+  "bank_wh": 150000,
+  "credit": "0",
+  "working": "400 - 150 = 250: 396.00 + 150 x 10.80 = 1620.00; wheeling 400; fixed 130; 50 solar-hour units left x -0.85 = -42.50; 16% of 2503.50 = 400.56",
+  "lines": [
+   "396.00",
+   "1620.00",
+   "-42.50",
+   "400.00",
+   "130.00",
+   "400.56"
+  ],
+  "total": "2904.06",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home with a battery filled in solar hours, dear hours first",
+  "home": {
+   "phase": "single_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 116,
+   "17:00": 140,
+   "00:00": 150
+  },
+  "exported": {},
+  "choices": {
+   "cancel_first": "dear"
+  },
+  "peak_kw": 1,
+  "bank_wh": 150000,
+  "credit": "0",
+  "working": "406 - 150 = 256: 396.00 + 156 x 10.80 = 1684.80; wheeling 409.60; fixed 130; 116 solar-hour units left x -0.85 = -98.60; 16% of 2521.80 = 403.49",
+  "lines": [
+   "396.00",
+   "1684.80",
+   "-98.60",
+   "409.60",
+   "130.00",
+   "403.49"
+  ],
+  "total": "2925.29",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "150 banked, cheap hours first",
+  "home": {
+   "phase": "single_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 200,
+   "00:00": 150
+  },
+  "exported": {},
+  "choices": {
+   "cancel_first": "cheap"
+  },
+  "peak_kw": 1,
+  "bank_wh": 150000,
+  "credit": "0",
+  "working": "400 - 150 = 250: 396.00 + 150 x 10.80 = 1620.00; wheeling 400; fixed 130; no solar-hour units left; 16% of 2546.00 = 407.36",
+  "lines": [
+   "396.00",
+   "1620.00",
+   "400.00",
+   "130.00",
+   "407.36"
+  ],
+  "total": "2953.36",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same home with a battery filled in solar hours, cheap hours first",
+  "home": {
+   "phase": "single_phase",
+   "on_time_of_day": true,
+   "solar_kw": 3,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 116,
+   "17:00": 140,
+   "00:00": 150
+  },
+  "exported": {},
+  "choices": {
+   "cancel_first": "cheap"
+  },
+  "peak_kw": 1,
+  "bank_wh": 150000,
+  "credit": "0",
+  "working": "406 - 150 = 256: 396.00 + 156 x 10.80 = 1684.80; wheeling 409.60; fixed 130; no solar-hour units left; 16% of 2620.40 = 419.26",
+  "lines": [
+   "396.00",
+   "1684.80",
+   "409.60",
+   "130.00",
+   "419.26"
+  ],
+  "total": "3039.66",
   "bank_after_wh": 0,
   "credit_after": "0"
  }

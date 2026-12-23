@@ -1,7 +1,7 @@
 import json
 import random
 from calendar import monthrange
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -90,7 +90,7 @@ def random_home(tariff_id: str, scheme: str | None, rng: random.Random) -> Home:
         scheme=scheme,
         prepaid=rng.random() < 0.5,
         urban=rng.random() < 0.5,
-        on_time_of_day=rng.random() < 0.7,
+        on_time_of_day=tariff_id == "bihar-ds2" or rng.random() < 0.7,
         earlier_solar=rng.random() < 0.5,
     )
 
@@ -163,7 +163,8 @@ def test_unused_solar_scheme_costs_only_the_meters(tariff_id: str) -> None:
     tariff, rng = load(tariff_id), random.Random(3)
     for scheme in tariff.solar:
         for _ in range(100):
-            plain = replace(random_home(tariff_id, None, rng), on_time_of_day=False)
+            by_time = tariff_id == "bihar-ds2"
+            plain = replace(random_home(tariff_id, None, rng), on_time_of_day=by_time)
             readings = random_reading(tariff, rng, solar=False)
             solar = replace(plain, solar_w=3000, scheme=scheme.id)
             rents = sum(
@@ -233,7 +234,7 @@ def test_a_bill_says_when_its_rule_is_not_settled() -> None:
     solar = Home("single_phase", 3000, 3000, "kerala-2025-net-billing")
     assert bill(reading(kerala, {}, generated=0), solar, kerala).rule == "disputed"
     assert bill(reading(kerala, {}), Home("single_phase", 3000), kerala).rule == "in_force"
-    solar = replace(solar, scheme="bihar-2018-same-zone")
+    solar = replace(solar, scheme="bihar-2018-same-zone", on_time_of_day=True)
     result = bill(reading(bihar, {}), solar, bihar)
     assert result.rule == "unclear"
     assert {(gap.about, gap.could_change_answer) for gap in result.missing} == {
@@ -261,7 +262,7 @@ def test_a_scheme_refuses_homes_it_is_not_for(
     tariff_id: str, phase: Any, kw: float, plant: float, scheme: str, month: int, message: str
 ) -> None:
     tariff = load(tariff_id)
-    home = Home(phase, round(kw * 1000), round(plant * 1000), scheme)
+    home = Home(phase, round(kw * 1000), round(plant * 1000), scheme, on_time_of_day=True)
     when = date(2025, 12, 1) if month == 5 else date(2026, 6, 1)
     with pytest.raises(ValueError, match=message):
         bill(reading(tariff, {}, month=when, generated=0), home, tariff)
@@ -279,7 +280,9 @@ def test_sizes_at_the_limit_are_allowed() -> None:
         reading(kerala, {}, generated=0), replace(edge, phase="single_phase", solar_w=5000), kerala
     ).total
     assert bill(
-        reading(bihar, {}), Home("single_phase", 3000, 3000, "bihar-2018-any-hour"), bihar
+        reading(bihar, {}),
+        Home("single_phase", 3000, 3000, "bihar-2018-any-hour", on_time_of_day=True),
+        bihar,
     ).total
 
 
@@ -323,31 +326,96 @@ def test_gaps_are_listed_only_for_homes_they_touch() -> None:
 
 
 def test_every_open_reading_is_listed() -> None:
-    def listed(tariff_id: str, home: Home) -> list[tuple[str | None, str, str, str]]:
-        found = ways(home, load(tariff_id), date(2026, 6, 1))
-        return [(h.scheme, c.cancel_first, c.unknown_year_end, c.grid_support) for h, c in found]
+    def listed(tariff_id: str, home: Home) -> list[tuple[str | None, dict[str, str]]]:
+        """Each scheme, with the choices that differ from the usual ones."""
+        usual = asdict(Choices())
+        return [
+            (h.scheme, {k: v for k, v in asdict(c).items() if v != usual[k]})
+            for h, c in ways(home, load(tariff_id), date(2026, 6, 1))
+        ]
 
-    default = ("dear", "last_known", "billed")
-    assert listed("bihar-ds2", Home("single_phase", 3000)) == [(None, *default)]
-    solar = Home("single_phase", 5000, 3000, "bihar-2018-same-zone", on_time_of_day=True)
-    assert listed("bihar-ds2", solar) == [
-        ("bihar-2018-same-zone", *default),
-        ("bihar-2018-any-hour", *default),
-        ("bihar-2018-any-hour", "cheap", "last_known", "billed"),
-    ]
-    kerala = Home("three_phase", 5000, 3000, "kerala-2025-net-billing", on_time_of_day=True)
+    cheap, taken = {"cancel_first": "cheap"}, {"march_charge": "taken"}
+    plain = Home("single_phase", 5000, on_time_of_day=True)
+    assert listed("bihar-ds2", plain) == [(None, {})]
+    bihar = replace(plain, solar_w=3000, scheme="bihar-2018-same-zone")
+    same, other = "bihar-2018-same-zone", "bihar-2018-any-hour"
+    assert listed("bihar-ds2", bihar) == [(same, {}), (other, {}), (other, cheap)]
+
+    new, old = "kerala-2025-net-metering", "kerala-2020-net-metering"
+    kerala = Home("three_phase", 5000, 3000, new, on_time_of_day=True)
     assert listed("kerala-lt1", kerala) == [
-        ("kerala-2025-net-billing", *default),
-        ("kerala-2025-net-metering", *default),
-        ("kerala-2025-net-metering", "cheap", "last_known", "billed"),
-        ("kerala-2020-net-metering", *default),
-        ("kerala-2020-net-metering", "dear", "nothing", "billed"),
+        (new, {}),
+        (new, taken),
+        (new, cheap),
+        (new, cheap | taken),
+        (old, {}),
+        (old, {"unknown_year_end": "nothing"}),
     ]
-    big = Home("three_phase", 12_000, 3000, "maharashtra-2019-net-metering")
+    billing = replace(kerala, scheme="kerala-2025-net-billing")
+    assert listed("kerala-lt1", billing) == [(billing.scheme, {})]
+
+    maharashtra = "maharashtra-2019-net-metering"
+    big = Home("three_phase", 12_000, 3000, maharashtra)
     assert listed("maharashtra-lt1b", big) == [
-        ("maharashtra-2019-net-metering", *default),
-        ("maharashtra-2019-net-metering", "dear", "last_known", "not_yet"),
+        (maharashtra, {}),
+        (maharashtra, {"grid_support": "not_yet"}),
     ]
+
+
+@pytest.mark.parametrize(
+    ("home", "message"),
+    [
+        (Home("three_phase", 25_000, 5000, "kerala-2025-net-metering"), "a load of up to 20 kW"),
+        (Home("single_phase", 10_000, 6000, "kerala-2025-net-metering"), "up to 5 kW"),
+        (Home("single_phase", 3000, 4000, "kerala-2020-net-metering"), "larger than"),
+    ],
+)
+def test_a_home_outside_one_of_the_disputed_rules_gets_no_answer(home: Home, message: str) -> None:
+    kerala = load("kerala-lt1")
+    assert bill(reading(kerala, {}, generated=0), home, kerala).total
+    with pytest.raises(ValueError, match=f"under every set of rules.*{message}"):
+        ways(home, kerala, date(2026, 6, 1))
+
+
+def test_rules_that_have_not_started_are_not_a_reading() -> None:
+    home = Home("single_phase", 3000, 4000, "kerala-2020-net-metering")
+    found = ways(home, load("kerala-lt1"), date(2025, 6, 1))
+    assert {h.scheme for h, _ in found} == {"kerala-2020-net-metering"}
+
+
+def test_an_earlier_plant_may_stay_above_the_limit() -> None:
+    kerala = load("kerala-lt1")
+    home = Home("single_phase", 3000, 4000, "kerala-2025-net-metering")
+    nothing = reading(kerala, {}, generated=0)
+    with pytest.raises(ValueError, match="larger than"):
+        bill(nothing, home, kerala)
+    earlier = replace(home, earlier_solar=True)
+    assert bill(nothing, earlier, kerala).total
+    assert len(ways(earlier, kerala, date(2026, 6, 1))) == 4
+    with pytest.raises(ValueError, match="larger than"):
+        bill(nothing, replace(earlier, scheme="kerala-2025-net-billing"), kerala)
+
+
+def test_bihar_refuses_homes_that_are_not_billed_by_time_of_day() -> None:
+    bihar = load("bihar-ds2")
+    home = Home("single_phase", 3000)
+    with pytest.raises(ValueError, match="every home by time of day"):
+        bill(reading(bihar, {}), home, bihar)
+    with pytest.raises(ValueError, match="every home by time of day"):
+        ways(home, bihar, date(2026, 6, 1))
+
+
+def test_a_bill_says_which_reading_it_uses_and_what_was_kept() -> None:
+    maharashtra = load("maharashtra-lt1b")
+    home = Home("three_phase", 12_000, 12_000, "maharashtra-2019-net-metering")
+    readings = reading(maharashtra, {}, {"09:00": 100}, generated=100)
+    not_yet = Choices(grid_support="not_yet")
+    result = bill(readings, home, maharashtra, choices=not_yet)
+    assert result.choices == not_yet
+    assert "grid support charge: not yet" in str(result.choices)
+    [kept] = [line for line in result.lines if line.label.startswith("Units kept")]
+    assert (kept.quantity, kept.paise, result.bank.wh) == (12_000, 0, 88_000)
+    assert bill(readings, home, maharashtra).choices == Choices()
 
 
 NONE_LEFT = Choices(unknown_year_end="nothing")
@@ -498,7 +566,7 @@ def test_maharashtra_charges_each_started_block_above_10_kw(load_w: int, extra: 
 
 def test_the_smallest_plant_is_allowed() -> None:
     bihar = load("bihar-ds2")
-    home = Home("single_phase", 3000, 1000, "bihar-2018-same-zone")
+    home = Home("single_phase", 3000, 1000, "bihar-2018-same-zone", on_time_of_day=True)
     assert bill(reading(bihar, {}), home, bihar).total == 24_000
     with pytest.raises(ValueError, match="at least 1 kW"):
         bill(reading(bihar, {}), replace(home, solar_w=999), bihar)
@@ -570,7 +638,9 @@ def test_readings_need_an_amount_for_each_part() -> None:
 @pytest.mark.parametrize(("peak_w", "kw"), [(3000, 3), (3001, 4), (4000, 4), (4001, 5)])
 def test_bihar_bills_each_started_kw_of_demand(peak_w: int, kw: int) -> None:
     tariff = load("bihar-ds2")
-    result = bill(reading(tariff, {}, peak_w=peak_w), Home("single_phase", 4000), tariff)
+    result = bill(
+        reading(tariff, {}, peak_w=peak_w), Home("single_phase", 4000, on_time_of_day=True), tariff
+    )
     assert result.total == kw * 8000
 
 

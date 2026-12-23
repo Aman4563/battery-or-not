@@ -948,6 +948,41 @@
   "credit_after": "0"
  },
  {
+  "name": "2025 rules: 2% in March, the other reading",
+  "home": {
+   "phase": "single_phase",
+   "solar_kw": 3,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-03",
+  "imported": {
+   "08:00": 20,
+   "18:00": 100,
+   "23:30": 90
+  },
+  "exported": {
+   "08:00": 400
+  },
+  "generated": 450,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "As above, 45.442 left; 2% is 0.909, leaving 44.533",
+  "lines": [
+   "220.00",
+   "6.00",
+   "10.00",
+   "30.00",
+   "-266.00"
+  ],
+  "total": "0.00",
+  "bank_after_wh": 44533,
+  "credit_after": "0",
+  "choices": {
+   "march_charge": "taken"
+  }
+ },
+ {
   "name": "2025 rules: solar from before the rules",
   "home": {
    "phase": "single_phase",
