@@ -15,7 +15,8 @@ uv run batteryornot tariffs
 ```
 
 There is also a bill calculator, used from Python so far: see [how a bill is worked out](docs/method.md).
-It can't say yet whether a battery pays.
+A [simulator](docs/simulator.md) runs simple battery rules through a year. The homes are made up for now,
+so its figures only show that it works. It can't say yet whether a battery pays.
 
 This is not financial advice.
 

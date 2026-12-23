@@ -1,11 +1,17 @@
 """Command line entry point."""
 
+from datetime import date
+from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from batteryornot import __version__
-from batteryornot.tariff import load, tariff_ids
+from batteryornot.compare import Comparison, compare, example_home
+from batteryornot.home import Battery, simulated_home, sun_year
+from batteryornot.solar import read_power
+from batteryornot.tariff import SCALE, load, tariff_ids
+from batteryornot.weather import PLACES, fetch
 
 app = typer.Typer(add_completion=False)
 
@@ -43,3 +49,61 @@ def tariffs() -> None:
             mark = ", could change the answer" if gap.could_change_answer else ""
             typer.echo(f"  not included{mark}: {gap.item}")
         typer.echo()
+
+
+CACHE = Path(".cache/solar")
+
+
+@app.command()
+def weather() -> None:
+    """Download hourly weather from NASA POWER into .cache/solar."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    for name, place in PLACES.items():
+        path = CACHE / f"{name}.json"
+        if path.exists():
+            typer.echo(f"{path} is already here")
+            continue
+        text = fetch(place)
+        read_power(text)
+        path.write_bytes(text)
+        typer.echo(f"{path} downloaded")
+
+
+@app.command("compare")
+def compare_rules(
+    tariff_id: str,
+    homes: Annotated[int, typer.Option(min=2, help="How many made-up homes.")] = 6,
+    wear: Annotated[float, typer.Option(min=0, help="Battery wear in rupees per kWh.")] = 4,
+) -> None:
+    """Compare simple rules on MADE-UP homes. This checks the tool. It is not advice."""
+    if tariff_id not in tariff_ids():
+        raise typer.BadParameter(f"choose one of: {', '.join(tariff_ids())}")
+    tariff = load(tariff_id)
+    path = CACHE / f"{next(name for name in PLACES if tariff_id.startswith(name))}.json"
+    if not path.exists():
+        typer.echo("run 'batteryornot weather' first", err=True)
+        raise typer.Exit(1)
+    place, hours = read_power(path.read_bytes())
+    sun, air = sun_year(place, hours, date(2020, 4, 1))
+    made_up = [simulated_home(f"{i}", date(2026, 4, 1), sun, air) for i in range(homes)]
+    home = example_home(tariff)
+    result = compare(made_up, home, Battery(5000, 2500), tariff, round(wear * SCALE))
+    show(result)
+
+
+def show(result: Comparison) -> None:
+    if result.simulated:
+        typer.echo(f"SIMULATED: {' and '.join(result.simulated)}. Not a result about real homes.")
+    typer.echo("Average rupees a year: bills plus battery wear, without the battery's price.")
+    for reading in result.readings:
+        choices = reading.choices
+        typer.echo(
+            f"\n{reading.home.scheme}, solar units cancel {choices.cancel_first} hours first, "
+            f"unknown year-end rate: {choices.unknown_year_end.replace('_', ' ')}"
+        )
+        for name, paise in reading.paise.items():
+            typer.echo(f"  {name:34} {paise / 100:>10,.0f}")
+        typer.echo(f"  {'the battery saves':34} {reading.battery_saves / 100:>10,.0f}")
+    if len(result.readings) > 1:
+        same = "agree" if result.agree else "disagree. It depends on the reading"
+        typer.echo(f"\nOn whether a battery lowers the yearly cost, the readings {same}.")
