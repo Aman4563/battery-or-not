@@ -54,7 +54,8 @@ A rate with no official page is left out, not estimated. These could change the 
   31 March 2025.
 - **Whether Maharashtra bills its grid support charge yet.** This matters only to homes with a load above
   10 kW. The order says it starts once rooftop solar in the state reaches 5,000 MW, and that this has been
-  reported.
+  reported. Until then the company keeps 12% of the units such homes send to the grid, if their solar is
+  from 30 March 2020 or later.
 
 Fuel surcharges, and rebates that depend on how a bill is paid, are also left out. Each file lists its own
 gaps with the reason.

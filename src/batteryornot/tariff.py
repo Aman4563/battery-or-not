@@ -355,6 +355,15 @@ class Scaled(Model):
 Netting = Annotated[AnyHour | SameZone | Scaled, Field(discriminator="kind")]
 
 
+class UntilThen(Model):
+    """A share of every unit sent to the grid, kept by the supplier until grid support starts."""
+
+    percent_of_exports: int = Field(gt=0, lt=100)
+    plants_from: date
+    """Only plants commissioned on or after this day."""
+    cite: Cites
+
+
 class GridSupport(Model):
     """A charge on larger solar homes for using the grid as a store."""
 
@@ -364,11 +373,14 @@ class GridSupport(Model):
     size_of: Literal["plant", "load"]
     condition: str | None
     """What had to happen before the charge applies. None if it applies from the start."""
+    until_then: UntilThen | None = None
     cite: Cites
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         check_limits([slab.up_to for slab in self.rates])
+        if self.until_then and self.condition is None:
+            raise ValueError("a charge that already applies has nothing before it")
         return self
 
 

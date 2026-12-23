@@ -80,7 +80,7 @@ def test_fixed_charges_match_a_second_reading() -> None:
         t.load(i).fixed for i in ("kerala-lt1", "bihar-ds2", "maharashtra-lt1b")
     )
     assert isinstance(kerala, t.FixedByUnits)
-    rows = [f"{r.up_to} {r.single_phase // 10**4} {r.three_phase // 10**4}" for r in kerala.rows]
+    rows = [f"{r.up_to} {r.single_phase / 10**4:g} {r.three_phase / 10**4:g}" for r in kerala.rows]
     assert rows == [" ".join(row.split()) for row in re.split(r"[|\n]", KERALA_FIXED.strip())]
     assert isinstance(bihar, t.FixedByDemand)
     assert (bihar.per_kw, bihar.least_percent_of_contract) == (800_000, 75)
@@ -175,6 +175,9 @@ def test_other_solar_schemes_match_a_second_reading() -> None:
     assert support is not None and support.condition is not None and "5,000 MW" in support.condition
     assert (support.units, support.above_kw, support.size_of) == ("all_units_made", 10, "load")
     assert [(slab.up_to, slab.rate) for slab in support.rates] == [(None, 19_600)]
+    before = support.until_then
+    assert before is not None
+    assert (before.percent_of_exports, str(before.plants_from)) == (12, "2020-03-30")
 
 
 def test_who_pays_by_time_of_day_matches_a_second_reading() -> None:
@@ -285,6 +288,7 @@ PAGES = {
     "maharashtra-lt1b: solar[0].year_end": "merc-year-end-2026 7, merc-year-end-2026 11, "
     "merc-solar-2019 12",
     "maharashtra-lt1b: solar[0].grid_support": "merc-order-2026 84, merc-order-2026 83",
+    "maharashtra-lt1b: solar[0].grid_support.until_then": "merc-order-2025 581, merc-order-2026 84",
 }
 
 
@@ -298,6 +302,60 @@ def test_page_numbers_match_a_second_list() -> None:
     for part in ("", ".limits", ".year_end"):
         assert pages.pop(f"bihar-ds2: solar[1]{part}") == PAGES[f"bihar-ds2: solar[0]{part}"]
     assert pages == PAGES
+
+
+def pages(cites: tuple[t.Cite, ...]) -> list[str]:
+    return [f"{cite.source} {cite.page}" for cite in cites]
+
+
+def test_pages_behind_disputes_and_gaps_match_a_second_list() -> None:
+    for scheme in t.load("kerala-lt1").solar:
+        assert [pages(p.cite) for p in scheme.status.positions] == [
+            ["kserc-solar-2025 2", "luminity-kerala None"],
+            ["kerala-assembly-2026 1", "kerala-stay-2025 4"],
+        ]
+    assert [pages(p.cite) for p in t.load("bihar-ds2").solar[0].status.positions] == [
+        ["berc-solar-2018 6", "merc-order-2025 570"],
+        ["berc-solar-2018 6"],
+    ]
+    assert {i: [pages(gap.cite) for gap in t.load(i).missing] for i in IDS} == {
+        "bihar-ds2": [
+            ["bihar-subsidy-faq 2"],
+            ["bihar-subsidy-faq 1"],
+            ["berc-order-2026 74"],
+            ["berc-order-2026 74", "berc-order-2026 75"],
+            ["berc-order-2026 74"],
+        ],
+        "kerala-lt1": [
+            ["kserc-schedule-2024 40", "kserc-fixed-2025 43"],
+            [],
+            ["kserc-year-end-2026 32", "kerala-assembly-2026 1"],
+        ],
+        "maharashtra-lt1b": [["merc-order-2026 84"], []],
+    }
+
+
+def test_document_lengths() -> None:
+    """Counted by a PDF reader, so that a page that doesn't exist is refused."""
+    assert {s.id: s.pages for s in t.sources().values() if s.pages} == {
+        "kserc-schedule-2024": 42,
+        "kserc-order-2024": 291,
+        "kserc-solar-2025": 102,
+        "kserc-solar-2020": 76,
+        "kserc-fixed-2025": 48,
+        "kserc-year-end-2026": 33,
+        "kerala-assembly-2026": 2,
+        "kerala-stay-2025": 5,
+        "berc-order-2026": 117,
+        "berc-solar-2018": 8,
+        "bihar-subsidy-faq": 5,
+        "merc-order-2026": 123,
+        "merc-order-2025": 827,
+        "merc-solar-2019": 32,
+        "msedcl-duty-2016": 6,
+        "maharashtra-duty-act": 20,
+        "merc-year-end-2026": 13,
+    }
 
 
 def test_the_kerala_dispute_states_both_sides_with_dates() -> None:
@@ -420,6 +478,13 @@ def test_a_charge_for_everyone_is_not_negative() -> None:
     data = raw("maharashtra-lt1b")
     data["per_unit"][0]["rate"] = "-1.60"
     with pytest.raises(ValidationError, match="can't be negative"):
+        t.parse(json.dumps(data), t.sources())
+
+
+def test_a_charge_that_already_applies_has_nothing_before_it() -> None:
+    data = raw("maharashtra-lt1b")
+    data["solar"][0]["grid_support"]["condition"] = None
+    with pytest.raises(ValidationError, match="nothing before it"):
         t.parse(json.dumps(data), t.sources())
 
 

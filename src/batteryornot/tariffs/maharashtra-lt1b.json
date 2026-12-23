@@ -230,6 +230,22 @@
         "above_kw": 10,
         "size_of": "load",
         "condition": "Rooftop solar in the state must first reach 5,000 MW. The company told the regulator on 20 February 2026 that it had reached 5,178.81 MW.",
+        "until_then": {
+          "percent_of_exports": 12,
+          "plants_from": "2020-03-30",
+          "cite": [
+            {
+              "source": "merc-order-2025",
+              "page": 581,
+              "where": "Paragraphs 7.14.15 and 7.14.16"
+            },
+            {
+              "source": "merc-order-2026",
+              "page": 84,
+              "where": "Paragraph 21.13: it stops when the grid support charge starts"
+            }
+          ]
+        },
         "cite": [
           {
             "source": "merc-order-2026",
@@ -249,7 +265,7 @@
     {
       "item": "Whether the grid support charge is being billed yet",
       "about": "grid_support",
-      "why": "The order says that it starts once rooftop solar reaches 5,000 MW, and that this has been reported. No page was found that shows when billing began.",
+      "why": "The order says that it starts once rooftop solar reaches 5,000 MW, and that this has been reported. No page was found that shows when billing began. Until it does, the company keeps 12% of the units sent to the grid instead.",
       "could_change_answer": true,
       "above_load_kw": 10,
       "searched_on": "2026-12-23",
