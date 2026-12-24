@@ -18,7 +18,7 @@ claim about real homes. Keep the output file out of the repository.
 import argparse
 import json
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
@@ -27,9 +27,10 @@ from pathlib import Path
 from batteryornot.bill import ways
 from batteryornot.cli import CACHE
 from batteryornot.compare import Comparison, Reading, compare, example_home, split
+from batteryornot.forecast import AverageOfPastDays
 from batteryornot.home import NO_BATTERY, Battery, HomeYear, simulated_home, sun_year
 from batteryornot.outlook import Setting
-from batteryornot.planner import NODES, Planner, SameAsYesterday
+from batteryornot.planner import NODES, Forecast, Planner, SameAsYesterday
 from batteryornot.sim import Run, score, simulate
 from batteryornot.solar import read_power
 from batteryornot.tariff import SCALE, load
@@ -39,6 +40,13 @@ BATTERY = Battery(5000, 2500)
 START = date(2026, 4, 1)
 WEARS: tuple[float, ...] = (4.0, 1.0)
 """Rupees a kWh of wear. Rs 4 is the main case and runs first; Rs 1 is the second."""
+
+FORECASTS: dict[str, Callable[[], Forecast]] = {
+    "naive": SameAsYesterday,
+    "average": AverageOfPastDays,
+}
+"""The forecast versions. v1 'naive' repeats yesterday; v2 'average' averages the past days.
+v3 (a stochastic multi-scenario solve) is the design's open proposal and is not built."""
 
 ARMS: tuple[tuple[str, str | None], ...] = (
     ("kerala-lt1", "kerala-2025-net-metering"),
@@ -51,6 +59,7 @@ ARMS: tuple[tuple[str, str | None], ...] = (
 
 @dataclass(frozen=True)
 class Job:
+    forecast: str
     tariff: str
     scheme: str | None
     wear: float
@@ -59,7 +68,9 @@ class Job:
 
     @property
     def key(self) -> str:
-        return f"{self.tariff}|{self.scheme}|{self.wear:g}|{self.reading}|{self.home}"
+        return (
+            f"{self.forecast}|{self.tariff}|{self.scheme}|{self.wear:g}|{self.reading}|{self.home}"
+        )
 
 
 @dataclass(frozen=True)
@@ -92,12 +103,12 @@ def reading_count(tariff_id: str, scheme: str | None) -> int:
     return len(list(ways(example_home(tariff, scheme), tariff, START)))
 
 
-def run_planner(job: tuple[str, Reading, float, HomeYear]) -> PlannerResult:
+def run_planner(job: tuple[str, Reading, float, HomeYear, str]) -> PlannerResult:
     """Carry out the planner over one home-year. Module level so a worker process can run it."""
-    tariff_id, reading, wear, one = job
+    tariff_id, reading, wear, one, forecast = job
     tariff = load(tariff_id)
     planner = Planner(
-        Setting(reading.home, tariff, BATTERY, wear, reading.choices), SameAsYesterday()
+        Setting(reading.home, tariff, BATTERY, wear, reading.choices), FORECASTS[forecast]()
     )
     run = simulate(one, BATTERY, reading.home.solar_w, planner)
     return PlannerResult(
@@ -134,16 +145,18 @@ def arm_setup(
     return comparison, measured
 
 
-def all_jobs(homes_count: int) -> Iterator[Job]:
-    """Every pre-registered job, in a stable order. The reading index comes from `ways()`."""
+def all_jobs(homes_count: int, forecast: str, wears: Sequence[float]) -> Iterator[Job]:
+    """Every job for one forecast and the given wears, in a stable order. The reading index comes
+    from `ways()`.
+    """
     for tariff_id, scheme in ARMS:
         homes = homes_for(tariff_id, homes_count)
         _, measured = split(homes)
         count = reading_count(tariff_id, scheme)
-        for wear in WEARS:
+        for wear in wears:
             for reading in range(count):
                 for one in measured:
-                    yield Job(tariff_id, scheme, wear, reading, one.id)
+                    yield Job(forecast, tariff_id, scheme, wear, reading, one.id)
 
 
 def done_keys(out: Path) -> set[str]:
@@ -162,9 +175,17 @@ def write_record(out: Path, record: dict[str, object]) -> None:
         handle.write(json.dumps(record, sort_keys=True) + "\n")
 
 
-def run(out: Path, homes_count: int, workers: int, minutes: float, dry_run: bool) -> None:
+def run(
+    out: Path,
+    homes_count: int,
+    workers: int,
+    minutes: float,
+    dry_run: bool,
+    forecast: str,
+    wears: Sequence[float],
+) -> None:
     done = done_keys(out)
-    todo = [job for job in all_jobs(homes_count) if job.key not in done]
+    todo = [job for job in all_jobs(homes_count, forecast, wears) if job.key not in done]
     print(f"{len(done)} done, {len(todo)} to do, out of {len(done) + len(todo)} jobs.")
     if dry_run:
         for job in todo:
@@ -198,7 +219,8 @@ def run(out: Path, homes_count: int, workers: int, minutes: float, dry_run: bool
                     at += 1
                     reading = comparison.readings[job.reading]
                     one = measured_by_id[job.home]
-                    pending[pool.submit(run_planner, (tariff_id, reading, wear, one))] = job
+                    task = (tariff_id, reading, wear, one, job.forecast)
+                    pending[pool.submit(run_planner, task)] = job
                     launched += 1
                 if not pending:
                     break
@@ -213,6 +235,7 @@ def run(out: Path, homes_count: int, workers: int, minutes: float, dry_run: bool
                         out,
                         {
                             "key": job.key,
+                            "forecast": job.forecast,
                             "tariff": tariff_id,
                             "scheme": scheme,
                             "wear": wear,
@@ -236,7 +259,7 @@ def run(out: Path, homes_count: int, workers: int, minutes: float, dry_run: bool
     print(f"Launched {launched} jobs this hold.")
 
 
-def check_split(tariff_id: str, homes_count: int, workers: int) -> None:
+def check_split(tariff_id: str, homes_count: int, workers: int, forecast: str) -> None:
     """A split run must equal a whole one: run an arm's planner jobs all at once, then one at a
     time, and require every field to match. Uses the first wear and the arm's scheme.
     """
@@ -245,7 +268,7 @@ def check_split(tariff_id: str, homes_count: int, workers: int) -> None:
     homes = homes_for(tariff_id, homes_count)
     comparison, measured = arm_setup(tariff_id, scheme, wear, homes)
     jobs = [
-        (tariff_id, comparison.readings[r], wear, one)
+        (tariff_id, comparison.readings[r], wear, one, forecast)
         for r in range(len(comparison.readings))
         for one in measured
     ]
@@ -258,7 +281,7 @@ def check_split(tariff_id: str, homes_count: int, workers: int) -> None:
         with ProcessPoolExecutor(1) as pool:
             apart.extend(pool.map(run_planner, [job]))
     same = whole == apart
-    for (_t, reading, _w, one), a, b in zip(jobs, whole, apart, strict=True):
+    for (_t, reading, _w, one, _f), a, b in zip(jobs, whole, apart, strict=True):
         mark = "ok  " if a == b else "DIFF"
         print(f"  {mark} billed {reading.home.scheme} home {one.id}: {a.row()} vs {b.row()}")
     print("SPLIT EQUALS WHOLE" if same else "SPLIT DIFFERS FROM WHOLE")
@@ -274,12 +297,27 @@ def main() -> None:
     options.add_argument("--minutes", type=float, default=40.0)
     options.add_argument("--dry-run", action="store_true")
     options.add_argument("--check-split", metavar="TARIFF")
+    options.add_argument("--forecast", choices=sorted(FORECASTS), default="naive")
+    options.add_argument(
+        "--wears", type=float, nargs="*", default=list(WEARS), help="Wear rates to run."
+    )
     asked = options.parse_args()
-    print(f"NODES={NODES}. SIMULATED homes; nothing here is a claim about real homes.")
+    print(
+        f"NODES={NODES}, forecast={asked.forecast}. "
+        "SIMULATED homes; nothing here is a claim about real homes."
+    )
     if asked.check_split:
-        check_split(asked.check_split, asked.homes, asked.workers)
+        check_split(asked.check_split, asked.homes, asked.workers, asked.forecast)
     else:
-        run(asked.out, asked.homes, asked.workers, asked.minutes, asked.dry_run)
+        run(
+            asked.out,
+            asked.homes,
+            asked.workers,
+            asked.minutes,
+            asked.dry_run,
+            asked.forecast,
+            asked.wears,
+        )
 
 
 if __name__ == "__main__":

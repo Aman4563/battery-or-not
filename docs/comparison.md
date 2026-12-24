@@ -97,6 +97,32 @@ by them.
   so far and doing nothing to the end of the period, and the cheapest is carried out. Energy left in
   the battery now counts for nothing, and a leftover solar unit counts only against a plan.
 
+## Forecast versions and the first gate
+
+Added before any forecast-version number existed, as a pre-registered extension; the original
+setup and its first result (version 1 below) are unchanged. The design (§6.4) names three
+forecast versions the planner can be given:
+
+1. **v1, yesterday repeated** (`planner.SameAsYesterday`). This is the naive forecast measured in
+   the results above and it stands as reported.
+2. **v2, the average of the past days** (`forecast.AverageOfPastDays`). Each later day is expected
+   to be the average, slot by slot, of the days seen so far, with the car stay repeated at the
+   average need. It is a single trajectory the existing deterministic planner consumes, so the
+   planner is **not** changed.
+3. **v3, about ten possible days solved together with one shared first step.** The design marks
+   this a proposal. It is a stochastic, multi-scenario solve, which the deterministic planner does
+   not support; building it would change the solver. It is **left as the design's open proposal and
+   not run here.**
+
+**The deciding case.** The first gate turns on the design's deciding case: **wear Rs 4, a home with
+a car**. The simulated homes already have cars, so the deciding case is wear Rs 4 over all of each
+arm's readings, on the two measured homes — 24 planner home-years per forecast version. Only the
+better forecasts need running; v1's wear-Rs-4 numbers are already in the results above. The gate is
+read from v1 against v2: whether a better forecast closes the gap to the best tuned rule. If v2
+barely moves the gap, the planner does not beat the simple rules even with a better forecast; if it
+largely closes it, forecast quality is the lever. The same limits hold: two measured homes (no
+interval) and one weather series per tariff.
+
 ## Results
 
 Kept local, outside this repository (the homes are simulated). Not published here.
