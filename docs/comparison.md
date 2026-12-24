@@ -22,7 +22,7 @@ kind of fixed rule a battery can follow on its own.
 |---|---|
 | Code | `main` at commit `87303de`; the planner's solve limit `NODES = 2000` and window of 36 hours |
 | Period | One settlement year, 1 April 2026 to 31 March 2027, in one-hour steps. The battery opens empty; units or energy left at the end count for nothing |
-| Homes | `simulated_home("0")` … `simulated_home("3")`, each seeded only by its name. Split by the SHA-256 of the name (`compare.split`): **tuning = {0, 3}**, **measured = {1, 2}** |
+| Homes | `simulated_home("0")` … `simulated_home("3")`, each seeded only by its name. Split by the SHA-256 of the name (`compare.split`): **tuning = {0, 3}**, **~~measured~~ made-up evaluation homes = {1, 2}** |
 | Home shape | `example_home`: 5 kW connected load, three phase, 3 kW of solar, billed by time of day where the tariff allows it |
 | Weather | Each tariff's own hourly series, from `batteryornot weather`, for the place in its data. Pinned by SHA-256 below |
 | Battery | 5 kWh usable, 2.5 kW, keeping 95% in each direction |
@@ -30,7 +30,7 @@ kind of fixed rule a battery can follow on its own.
 | Tariffs / arms | Kerala (net metering), Kerala (net billing), Bihar, Maharashtra — the four arms in `run_comparison.ARMS`. Each arm is run under **every reading** its solar rules allow (`bill.ways`); the reading index is that function's order |
 | Opponent | The cheapest of the eight rules in `rules.RULES`, batteries or not, each tuned and the winner picked **only on the two tuning homes** |
 | Planner | `SameAsYesterday` forecast, billed with the reading's own choices. None of its settings is tuned on any home |
-| Cost | Bills, plus battery wear, plus any energy a car missed priced at the simulator's fixed Rs 25 a kWh, on each measured home |
+| Cost | Bills, plus battery wear, plus any energy a car missed priced at the simulator's fixed Rs 25 a kWh, on each ~~measured~~ made-up evaluation home |
 
 ### Weather series (SHA-256)
 
@@ -50,15 +50,15 @@ serving hours and the other settings are each searched on the tuning homes alone
 ## The statistic and what counts as a win
 
 For each arm, each reading and each wear, the figure reported is the **paired difference**,
-planner cost minus best-rule cost, on **each** of the two measured homes, with the min–max spread
-across the two. The planner wins a reading if its average over the two measured homes is below the
-best rule's. The number of measured homes it wins in (0, 1 or 2) is reported beside it. An arm's
+planner cost minus best-rule cost, on **each** of the two ~~measured~~ made-up evaluation homes, with the min–max spread
+across the two. The planner wins a reading if its average over the two ~~measured~~ made-up evaluation homes is below the
+best rule's. The number of ~~measured~~ made-up evaluation homes it wins in (0, 1 or 2) is reported beside it. An arm's
 answer holds only if it is the same under every reading of that arm; otherwise it depends on the
 reading. **If a simple rule wins, that is reported as it is.**
 
 ## Limits of this comparison, stated up front
 
-- **Two measured homes.** This can show the planner is sound or broken, which is the registered
+- **Two ~~measured~~ made-up evaluation homes.** This can show the planner is sound or broken, which is the registered
   question. It **cannot** show how often the planner wins across households, so **no statistical
   interval is given** and none should be read in.
 - **One weather series per tariff.** All homes of a tariff share one sun and temperature series, so
@@ -77,7 +77,7 @@ and requires every field to match.
 All of these were made **before any whole-year number existed**, and the setup above is unchanged
 by them.
 
-- **Early look (2026-12-23).** One early try — a single month of April, two measured homes, an older
+- **Early look (2026-12-23).** One early try — a single month of April, two ~~measured~~ made-up evaluation homes, an older
   rule set, Bihar only — had the simple rules ahead of the planner in every block. It gave banked
   units no value at the month's end and was stopped. Whole years were already ordered, so this
   setup is not chosen to change that outcome. No rupee figure from it is carried here.
@@ -116,11 +116,11 @@ forecast versions the planner can be given:
 
 **The deciding case.** The first gate turns on the design's deciding case: **wear Rs 4, a home with
 a car**. The simulated homes already have cars, so the deciding case is wear Rs 4 over all of each
-arm's readings, on the two measured homes — 24 planner home-years per forecast version. Only the
+arm's readings, on the two ~~measured~~ made-up evaluation homes — 24 planner home-years per forecast version. Only the
 better forecasts need running; v1's wear-Rs-4 numbers are already in the results above. The gate is
 read from v1 against v2: whether a better forecast closes the gap to the best tuned rule. If v2
 barely moves the gap, the planner does not beat the simple rules even with a better forecast; if it
-largely closes it, forecast quality is the lever. The same limits hold: two measured homes (no
+largely closes it, forecast quality is the lever. The same limits hold: two ~~measured~~ made-up evaluation homes (no
 interval) and one weather series per tariff.
 
 ## Correction, 24 December 2026
@@ -156,16 +156,17 @@ policy.)
 The design doesn't say how to apply this here. These choices were written before any percentage was
 worked out, but with version 1's rupee differences known, including where readings disagree:
 
-- **Homes.** The two measured homes stand in for validation homes. They are made up.
+- **Homes.** ~~The two measured homes stand in for validation homes.~~ Withdrawn, see the second
+  correction. They are made up.
 - **Gain.** The best tuned rule's cost less the planner's, averaged over the two homes. Each home is
   shown as well.
 - **3% of the bill.** The design's main number is the yearly bill plus wear, so the gain is divided
   by the best tuned rule's average cost on the same two homes: bill, wear and missed car energy.
   Wear makes this a little larger than the bill alone, and so the percentage a little smaller.
 - **Tariff.** Each of the four arms counts as one, so any of them can reach the threshold.
-- **Readings.** An arm reaches the threshold if the gain is at least ₹500 or at least 3% under every
-  reading. If only some readings reach it, the arm is shown as "depends on the reading". That does
-  not count as reached, but it is stated beside the decision.
+- **Readings.** ~~An arm reaches the threshold if the gain is at least ₹500 or at least 3% under every
+  reading. If only some readings reach it, that does not count as reached.~~ Replaced in the second
+  correction.
 - **Forecasts.** Versions 1 and 2 are each held to this. The policy is skipped if no arm reaches the
   threshold with either.
 
@@ -174,6 +175,34 @@ which sees the whole future. No real home can have it, and it is not an input to
 two explanations that are **untested** until then: that the forecast is what holds the planner back,
 and that a wrong forecast is why it ever costs more than doing nothing. Where the planner is dearer
 even with a perfect forecast, the forecast alone doesn't explain it.
+
+## Second correction, 24 December 2026
+
+Written with every cost of version 2 still unopened. Where it differs from anything above, this
+one holds.
+
+**The gate is not decided here.** The design decides it on validation homes, which are real. All the
+homes in this comparison are made up, so no result here can decide it, whichever forecast is used.
+The gate waits for real validation homes. The comparison with version 1 is a rehearsal on two made-up
+homes: it shows that the parts work together, and nothing about real homes.
+
+**Names.** Homes 1 and 2 were called "measured homes", which reads as if they had been metered. They
+are now "made-up evaluation homes". The old word is struck through where it stood.
+
+**No more runs on made-up homes.** `SimilarDays` is kept for the real homes, but its 24 home-years and
+the 24 with the perfect forecast are cancelled. Neither had started. The 14 records of the mistaken
+forecast stay unopened. The two explanations that the perfect forecast was to test remain untested.
+
+**How readings count.** The design skips the learned policy only if the gain is under the threshold in
+every tariff. So, with the threshold and the other choices as above:
+
+- If no arm reaches the threshold under any reading, the policy is skipped.
+- If an arm reaches it under every reading, the policy opens.
+- If arms reach it only under some of their readings, the gate says "depends on the reading". The policy
+  is not skipped, but only its 15-minute trial opens.
+
+This replaces the first correction's rule, which leaned towards skipping. Averages over homes will be
+over all the validation homes.
 
 ## Results
 

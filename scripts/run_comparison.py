@@ -1,8 +1,8 @@
 """Resumable planner-vs-rules comparison on MADE-UP homes. It says nothing about real homes.
 
 For each tariff, scheme and wear rate, under every reading of the solar rules, this runs the
-planner over a whole settlement year on the measured homes and, beside it, the best simple rule
-that was tuned and picked on the separate training homes. It writes one JSON record per
+planner over a whole settlement year on the made-up evaluation homes and, beside it, the best
+simple rule that was tuned and picked on the separate training homes. It writes one JSON record per
 (tariff, scheme, wear, reading, home), so a run can stop when the measure lock is released and
 resume later without redoing finished jobs. The planner solves a problem for every hour, so a
 home-year takes many minutes; run this under the lock, in holds, releasing between.
@@ -141,12 +141,14 @@ def best_rule_cost(reading: Reading, tariff_id: str, wear: float, one: HomeYear)
 def arm_setup(
     tariff_id: str, scheme: str | None, wear: float, homes: Sequence[HomeYear]
 ) -> tuple[Comparison, list[HomeYear]]:
-    """The readings with their tuned rules, and the measured homes, for one arm and wear."""
+    """The readings with their tuned rules, and the made-up evaluation homes, for one arm
+    and wear.
+    """
     tariff = load(tariff_id)
     home = example_home(tariff, scheme)
     comparison = compare(list(homes), home, BATTERY, tariff, round(wear * SCALE))
-    _, measured = split(list(homes))
-    return comparison, measured
+    _, evaluation = split(list(homes))
+    return comparison, evaluation
 
 
 def all_jobs(homes_count: int, forecast: str, wears: Sequence[float]) -> Iterator[Job]:
@@ -155,11 +157,11 @@ def all_jobs(homes_count: int, forecast: str, wears: Sequence[float]) -> Iterato
     """
     for tariff_id, scheme in ARMS:
         homes = homes_for(tariff_id, homes_count)
-        _, measured = split(homes)
+        _, evaluation = split(homes)
         count = reading_count(tariff_id, scheme)
         for wear in wears:
             for reading in range(count):
-                for one in measured:
+                for one in evaluation:
                     yield Job(forecast, tariff_id, scheme, wear, reading, one.id)
 
 
@@ -209,8 +211,8 @@ def run(
         if time.monotonic() >= deadline:
             break
         homes = homes_for(tariff_id, homes_count)
-        comparison, measured = arm_setup(tariff_id, scheme, wear, homes)
-        measured_by_id = {one.id: one for one in measured}
+        comparison, evaluation = arm_setup(tariff_id, scheme, wear, homes)
+        evaluation_by_id = {one.id: one for one in evaluation}
         started = time.monotonic()
         queue = list(jobs)
         at = 0
@@ -222,7 +224,7 @@ def run(
                     job = queue[at]
                     at += 1
                     reading = comparison.readings[job.reading]
-                    one = measured_by_id[job.home]
+                    one = evaluation_by_id[job.home]
                     task = (tariff_id, reading, wear, one, job.forecast)
                     pending[pool.submit(run_planner, task)] = job
                     launched += 1
@@ -232,7 +234,7 @@ def run(
                 for future in finished:
                     job = pending.pop(future)
                     reading = comparison.readings[job.reading]
-                    one = measured_by_id[job.home]
+                    one = evaluation_by_id[job.home]
                     result = future.result()
                     best = best_rule_cost(reading, tariff_id, wear, one)
                     write_record(
@@ -270,11 +272,11 @@ def check_split(tariff_id: str, homes_count: int, workers: int, forecast: str) -
     scheme = next((s for t, s in ARMS if t == tariff_id), None)
     wear = WEARS[0]
     homes = homes_for(tariff_id, homes_count)
-    comparison, measured = arm_setup(tariff_id, scheme, wear, homes)
+    comparison, evaluation = arm_setup(tariff_id, scheme, wear, homes)
     jobs = [
         (tariff_id, comparison.readings[r], wear, one, forecast)
         for r in range(len(comparison.readings))
-        for one in measured
+        for one in evaluation
     ]
     if len(jobs) < 2:
         raise SystemExit(f"{tariff_id} has only {len(jobs)} job(s); need two to split")
