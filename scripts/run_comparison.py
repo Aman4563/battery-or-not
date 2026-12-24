@@ -27,10 +27,10 @@ from pathlib import Path
 from batteryornot.bill import ways
 from batteryornot.cli import CACHE
 from batteryornot.compare import Comparison, Reading, compare, example_home, split
-from batteryornot.forecast import AverageOfPastDays
+from batteryornot.forecast import AverageOfPastDays, SimilarDays
 from batteryornot.home import NO_BATTERY, Battery, HomeYear, simulated_home, sun_year
 from batteryornot.outlook import Setting
-from batteryornot.planner import NODES, Forecast, Planner, SameAsYesterday
+from batteryornot.planner import NODES, Forecast, Known, Planner, SameAsYesterday
 from batteryornot.sim import Run, score, simulate
 from batteryornot.solar import read_power
 from batteryornot.tariff import SCALE, load
@@ -41,12 +41,15 @@ START = date(2026, 4, 1)
 WEARS: tuple[float, ...] = (4.0, 1.0)
 """Rupees a kWh of wear. Rs 4 is the main case and runs first; Rs 1 is the second."""
 
-FORECASTS: dict[str, Callable[[], Forecast]] = {
-    "naive": SameAsYesterday,
-    "average": AverageOfPastDays,
+FORECASTS: dict[str, Callable[[HomeYear, int], Forecast]] = {
+    "naive": lambda home, solar_w: SameAsYesterday(),
+    "similar": lambda home, solar_w: SimilarDays(),
+    "known": Known,
+    "average": lambda home, solar_w: AverageOfPastDays(),
 }
-"""The forecast versions. v1 'naive' repeats yesterday; v2 'average' averages the past days.
-v3 (a stochastic multi-scenario solve) is the design's open proposal and is not built."""
+"""naive is version 1 and similar is version 2. known sees the future, so it is only a diagnostic.
+average was built by mistake and is in no decision.
+"""
 
 ARMS: tuple[tuple[str, str | None], ...] = (
     ("kerala-lt1", "kerala-2025-net-metering"),
@@ -108,7 +111,8 @@ def run_planner(job: tuple[str, Reading, float, HomeYear, str]) -> PlannerResult
     tariff_id, reading, wear, one, forecast = job
     tariff = load(tariff_id)
     planner = Planner(
-        Setting(reading.home, tariff, BATTERY, wear, reading.choices), FORECASTS[forecast]()
+        Setting(reading.home, tariff, BATTERY, wear, reading.choices),
+        FORECASTS[forecast](one, reading.home.solar_w),
     )
     run = simulate(one, BATTERY, reading.home.solar_w, planner)
     return PlannerResult(

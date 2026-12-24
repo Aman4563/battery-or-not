@@ -123,6 +123,58 @@ barely moves the gap, the planner does not beat the simple rules even with a bet
 largely closes it, forecast quality is the lever. The same limits hold: two measured homes (no
 interval) and one weather series per tariff.
 
+## Correction, 24 December 2026
+
+Written after version 1's results were seen, and before any cost made with another forecast was
+opened. Where it differs from the section above, this one holds.
+
+**A mistake.** The design's second version is "the average of similar past days". What was built
+first, `AverageOfPastDays`, averages every day since the start. The section above wrongly calls it
+the design's version. 14 records, all for Kerala, had been made with it when this was found. Only
+their names, count, format and timings had been looked at, not their costs. They stay as a partial
+extra: no more are made, they are reported whatever they say, and the gate never uses them.
+
+**Version 2 is now `SimilarDays`.** It averages the last 7 complete days, slot by slot. That "similar"
+means this is our choice, since the design doesn't define it. Seven days hold each weekday once and
+stay in season. The 7 is not tuned, and there is no second try after the results.
+
+- A day is complete when it is over and every slot was seen. Any other day is left out.
+- With fewer than 7 complete days, those there are count. On the first day there are none, so the
+  present load goes on, with no sun and no car.
+- One car stay is expected each day if any began in those days, at their average arrival, length
+  and need. The home may charge on fewer days than that. A stay belongs to the day it began, also
+  if it crosses midnight. Its need is held to what the charger can give in its length.
+- With no stay in those days, no car is expected.
+- Today is in no average. It only tells whether today's car has come, so that it isn't expected
+  twice. Nothing later than the present step is used.
+
+**The gate.** The section above left out the design's threshold. In the design's words: "on
+validation homes the slab-aware planner beats the best tuned rule by less than **₹500 a year and less
+than 3% of the bill in every Indian tariff**, at ₹4 wear and with a car → skip M6." (M6 is the learned
+policy.)
+
+The design doesn't say how to apply this here. These choices were written before any percentage was
+worked out, but with version 1's rupee differences known, including where readings disagree:
+
+- **Homes.** The two measured homes stand in for validation homes. They are made up.
+- **Gain.** The best tuned rule's cost less the planner's, averaged over the two homes. Each home is
+  shown as well.
+- **3% of the bill.** The design's main number is the yearly bill plus wear, so the gain is divided
+  by the best tuned rule's average cost on the same two homes: bill, wear and missed car energy.
+  Wear makes this a little larger than the bill alone, and so the percentage a little smaller.
+- **Tariff.** Each of the four arms counts as one, so any of them can reach the threshold.
+- **Readings.** An arm reaches the threshold if the gain is at least ₹500 or at least 3% under every
+  reading. If only some readings reach it, the arm is shown as "depends on the reading". That does
+  not count as reached, but it is stated beside the decision.
+- **Forecasts.** Versions 1 and 2 are each held to this. The policy is skipped if no arm reaches the
+  threshold with either.
+
+**A diagnostic: the perfect forecast.** After version 2, the same 24 home-years are run with `Known`,
+which sees the whole future. No real home can have it, and it is not an input to the gate. It tests
+two explanations that are **untested** until then: that the forecast is what holds the planner back,
+and that a wrong forecast is why it ever costs more than doing nothing. Where the planner is dearer
+even with a perfect forecast, the forecast alone doesn't explain it.
+
 ## Results
 
 Kept local, outside this repository (the homes are simulated). Not published here.
