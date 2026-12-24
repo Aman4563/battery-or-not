@@ -204,6 +204,21 @@ every tariff. So, with the threshold and the other choices as above:
 This replaces the first correction's rule, which leaned towards skipping. Averages over homes will be
 over all the validation homes.
 
+## Third correction, 24 December 2026
+
+Also written with every cost of version 2 unopened.
+
+**The year for real homes.** It is April 2020 to March 2021 for every home, the only whole settlement
+year in the data. It is a Covid year, and that is said beside every result. The design's test on the last
+12 months is replaced by a test on homes that were kept apart. That shows how things go in new homes,
+and not in a new year. [The rules for real homes](real-homes.md) were fixed before any file was opened.
+
+**No second source.** The design's fallback, 19 apartments, covers about nine and a half months, from
+August 2013 to May 2014. That is no whole settlement year, and missing months are not made up, so it is
+dropped. If the main data can't be had, the first gate stays undecided and the learned policy stays
+closed. The first release is then a calculator and a simulation that is clearly labelled as made up. It
+claims nothing about real homes.
+
 ## Results
 
 Kept local, outside this repository (the homes are simulated). Not published here.
