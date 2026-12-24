@@ -99,6 +99,9 @@ def compare(
         # Without a solar scheme nothing may be sent to the grid.
         rules = [rule for rule in rules if not rule.export]
 
+    if all(rule.battery for rule in rules):
+        raise ValueError("a rule without a battery is needed to compare with")
+
     @cache
     def run(rule: Rule, one: HomeYear) -> Kept:
         done = simulate(one, battery if rule.battery else NO_BATTERY, home.solar_w, rule)

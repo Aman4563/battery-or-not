@@ -81,13 +81,18 @@ class Choices:
     """Whether a grid support charge that waits on a condition has started."""
     march_charge: Literal["not_taken", "taken"] = "not_taken"
     """Whether the monthly charge on banked units is taken in March, before the year-end payment."""
+    kept_from: Literal["all_exports", "after_netting"] = "all_exports"
+    """Whether the share of exports that the supplier keeps comes off every unit sent out, or only
+    off what is left after setting exports against use in the same hours.
+    """
 
     def __str__(self) -> str:
         return (
             f"solar units cancel {self.cancel_first} hours first; "
             f"unknown year-end rate: {self.unknown_year_end.replace('_', ' ')}; "
             f"grid support charge: {self.grid_support.replace('_', ' ')}; "
-            f"banking charge in March: {self.march_charge.replace('_', ' ')}"
+            f"banking charge in March: {self.march_charge.replace('_', ' ')}; "
+            f"units kept from: {self.kept_from.replace('_', ' ')}"
         )
 
 
@@ -213,14 +218,16 @@ def ways(home: Home, tariff: Tariff, month: date) -> tuple[tuple[Home, Choices],
                 order = ("dear", "cheap")
             if scheme.year_end.kind == "unknown":
                 end = ("last_known", "nothing")
-            if (rule := _grid_support(home, scheme)) and rule.condition:
+            if (rule := grid_support_rule(home, scheme)) and rule.condition:
                 support = ("billed", "not_yet")
             if isinstance(scheme.netting, Scaled) and scheme.netting.monthly_charge_percent:
                 march = ("not_taken", "taken")
-        found += [
-            (replace(home, scheme=scheme.id), Choices(*choice))
-            for choice in product(order, end, support, march)
-        ]
+        for choice in product(order, end, support, march):
+            choices = Choices(*choice)
+            found.append((replace(home, scheme=scheme.id), choices))
+            if choices.grid_support == "not_yet" and not home.earlier_solar:
+                after = replace(choices, kept_from="after_netting")
+                found.append((replace(home, scheme=scheme.id), after))
     return tuple(found)
 
 
@@ -248,7 +255,7 @@ def _cancel(
     return left, pool
 
 
-def _by_price(tariff: Tariff, choices: Choices) -> tuple[str, ...]:
+def by_price(tariff: Tariff, choices: Choices) -> tuple[str, ...]:
     """The parts of the day in the order that solar units cancel them, by their price."""
     change = tariff.time_of_day
     prices = {zone.id: 0 for zone in tariff.zones}
@@ -274,7 +281,7 @@ def net(
 ) -> Netted:
     """Set exports, and units from earlier bills, against imports."""
     rule = scheme.netting
-    by_price = _by_price(tariff, choices)
+    ranked = by_price(tariff, choices)
     zones = rule.zones if isinstance(rule, Scaled) else tariff.zones
     into = {zone.id: 100 for zone in zones}
     out = dict(into)
@@ -285,25 +292,36 @@ def net(
     elif isinstance(rule, SameZone):
         order = (rule.rest_counts_as,)
     else:
-        order = by_price
+        order = ranked
     exported_parts = readings.exported
-    support = _grid_support(home, scheme)
+    support = grid_support_rule(home, scheme)
     until_then = support.until_then if support and not home.earlier_solar else None
+    percent = 0
     if until_then and choices.grid_support == "not_yet":
         percent = until_then.percent_of_exports
+    if choices.kept_from == "all_exports":
         exported_parts = tuple(wh - rounded(wh * percent, 100) for wh in exported_parts)
     kept = sum(readings.exported) - sum(exported_parts)
     imported = readings.by_zone(readings.imported, zones)
     exported = readings.by_zone(exported_parts, zones)
     need = {z: max(imported[z] - exported[z], 0) for z in imported}
-    pool = bank + sum(max(exported[z] - imported[z], 0) * into[z] // 100 for z in imported)
+    spare = {z: max(exported[z] - imported[z], 0) for z in imported}
+    if choices.kept_from == "after_netting":
+        # Without time-of-day prices the whole month is one block of hours.
+        left_over = list(spare.values())
+        if not home.on_time_of_day:
+            left_over = [max(sum(exported.values()) - sum(imported.values()), 0)]
+        kept = sum(rounded(wh * percent, 100) for wh in left_over)
+    pool = bank + sum(wh * into[z] // 100 for z, wh in spare.items())
+    if choices.kept_from == "after_netting":
+        pool -= kept
     left, pool = _cancel(need, pool, order, out)
     used_later = sum(need[z] - left[z] for z in need if z != "solar")
     if not isinstance(rule, Scaled):
         return Netted(left, pool, used_later, kept)
     # The solar rule has its own hours. Take what was cancelled in each of them from the parts of
     # the day in order of price, so that time-of-day prices can still be applied.
-    units = dict.fromkeys(by_price, 0)
+    units = dict.fromkeys(ranked, 0)
     for zone in zones:
         inside = tuple(
             wh if any(p.start <= start < p.end for p in zone.periods) else 0
@@ -311,7 +329,7 @@ def net(
         )
         gone = imported[zone.id] - left[zone.id]
         drawn = readings.by_zone(inside, tariff.zones)
-        for part in by_price:
+        for part in ranked:
             taken = min(gone, drawn[part])
             units[part] += drawn[part] - taken
             gone -= taken
@@ -406,7 +424,7 @@ def _fixed_lines(total: int, readings: Readings, home: Home, tariff: Tariff) -> 
     return [demand("Demand charge", ceil(billed, 100_000), charge.per_kw)]
 
 
-def _grid_support(home: Home, scheme: NetMetering) -> GridSupport | None:
+def grid_support_rule(home: Home, scheme: NetMetering) -> GridSupport | None:
     rule = scheme.grid_support
     if rule is None:
         return None
@@ -433,7 +451,7 @@ def _missing(
     skip = set()
     if net_metering is None or net_metering.year_end.kind != "unknown":
         skip.add("year_end")
-    if net_metering is None or _grid_support(home, net_metering) is None:
+    if net_metering is None or grid_support_rule(home, net_metering) is None:
         skip.add("grid_support")
     return tuple(gap for gap in tariff.missing if gap.about not in skip)
 
@@ -490,7 +508,7 @@ def bill(
             amount = rounded(base * tariff.duty.percent, 100)
             lines.append(Line("duty", label, base, "paise", None, amount, tariff.duty.cite))
 
-    support = _grid_support(home, scheme) if isinstance(scheme, NetMetering) else None
+    support = grid_support_rule(home, scheme) if isinstance(scheme, NetMetering) else None
     if support and (support.condition is None or choices.grid_support == "billed"):
         if support.units == "all_units_made":
             if readings.generated is None:
@@ -549,7 +567,7 @@ def _export_lines(readings: Readings, scheme: NetBilling) -> list[Line]:
     return lines
 
 
-def _surplus_rate(home: Home, scheme: NetMetering) -> int | None:
+def surplus_rate(home: Home, scheme: NetMetering) -> int | None:
     end = scheme.year_end
     if home.earlier_solar and end.rate_for_earlier_homes is not None:
         return end.rate_for_earlier_homes
@@ -560,7 +578,7 @@ def _use_surplus(
     charges: int, banked: int, home: Home, scheme: NetMetering
 ) -> tuple[Line | None, int]:
     """Surplus units pay the month's charges, at the rate for unused units."""
-    rate = _surplus_rate(home, scheme)
+    rate = surplus_rate(home, scheme)
     if not banked or not rate:
         return None, banked
     used = min(banked, ceil(charges * WH_RATE, rate))
@@ -578,7 +596,7 @@ def settle(
     lines = []
     if isinstance(scheme, NetMetering) and bank.wh:
         end = scheme.year_end
-        rate, label, cite = _surplus_rate(home, scheme), "Unused units, paid", end.cite
+        rate, label, cite = surplus_rate(home, scheme), "Unused units, paid", end.cite
         if end.last and choices.unknown_year_end == "last_known":
             rate, cite = end.last.rate, end.last.cite
             label = f"Unused units, paid at the rate for {end.last.year}"
@@ -598,13 +616,14 @@ def year(
     home: Home,
     tariffs: Tariff | Iterable[Tariff],
     choices: Choices | None = None,
+    bank: Bank | None = None,
 ) -> YearBill:
     """Consecutive months in order. The bank is settled after each March.
 
     Give one tariff for each period if the months cross a change of tariff.
     """
     known = (tariffs,) if isinstance(tariffs, Tariff) else tuple(tariffs)
-    bank, bills, settlements = Bank(), list[Bill](), list[Line]()
+    bank, bills, settlements = bank or Bank(), list[Bill](), list[Line]()
     for readings in months:
         if bills:
             after = bills[-1].month
@@ -620,6 +639,20 @@ def year(
             settlements += settle(bank, home, fitting[0], choices)
             bank = Bank()
     return YearBill(tuple(bills), tuple(settlements), bank)
+
+
+def lowest_price(tariff: Tariff) -> int:
+    """The least that one more unit from the grid can cost, before duty, as a rate."""
+    prices, change = tariff.units, tariff.time_of_day
+    first = prices.each_slab[0].rate
+    if change is None:
+        return first
+    if change.kind == "per_unit":
+        return first + min(0, *change.per_unit.values())
+    share = min(change.percent.values())
+    if change.above_units is None:
+        return first * share // 100
+    return min(first, *(slab.rate * share // 100 for slab in prices.whole_period))
 
 
 def next_month(month: date) -> date:

@@ -149,6 +149,13 @@ def test_the_rule_is_chosen_on_training_homes_even_if_another_does_better_elsewh
     assert reading.battery_saves == 0
 
 
+def test_a_comparison_needs_a_rule_without_a_battery() -> None:
+    tariff = load("bihar-ds2")
+    for some in ((STORE_SUN,), ()):
+        with pytest.raises(ValueError, match="a rule without a battery is needed"):
+            compare(homes(2, 1), example_home(tariff), HOME_BATTERY, tariff, 40_000, some)
+
+
 def test_the_comparison_adds_up() -> None:
     tariff, made = load("bihar-ds2"), homes(4)
     home = example_home(tariff)

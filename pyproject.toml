@@ -8,6 +8,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Aman Yadav" }]
 requires-python = ">=3.12"
 dependencies = [
+    "highspy>=1.16.1",
     "pydantic>=2.14.4",
     "typer>=0.29.5",
 ]
@@ -28,6 +29,7 @@ packages = ["src/batteryornot"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers"
+markers = ["slow: takes long, so it runs on main and not on every pull request"]
 
 [tool.ruff]
 target-version = "py312"

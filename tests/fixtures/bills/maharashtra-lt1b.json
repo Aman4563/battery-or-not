@@ -317,6 +317,84 @@
   "credit_after": "0"
  },
  {
+  "name": "The same home, 12% kept only of what same-hour use leaves",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 12,
+   "on_time_of_day": true,
+   "solar_kw": 12,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 300,
+   "00:00": 150
+  },
+  "exported": {
+   "09:00": 400
+  },
+  "generated": 1000,
+  "choices": {
+   "grid_support": "not_yet",
+   "kept_from": "after_netting"
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "350 left over; 12% is 42, leaving 308; 450 - 308 = 142; 396.00 + 42 x 10.80 = 453.60; wheeling 227.20; fixed 650; 16% of 1726.80 = 276.29",
+  "lines": [
+   "396.00",
+   "453.60",
+   "227.20",
+   "435.00",
+   "215.00",
+   "276.29",
+   "0.00"
+  ],
+  "total": "2003.09",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "The same reading without time-of-day prices: nothing is left over, so nothing is kept",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 12,
+   "on_time_of_day": false,
+   "solar_kw": 12,
+   "scheme": "maharashtra-2019-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "09:00": 50,
+   "17:00": 300,
+   "00:00": 150
+  },
+  "exported": {
+   "09:00": 400
+  },
+  "generated": 1000,
+  "choices": {
+   "grid_support": "not_yet",
+   "kept_from": "after_netting"
+  },
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "500 - 400 = 100; 396.00; wheeling 160; fixed 650; 16% of 1206 = 192.96",
+  "lines": [
+   "396.00",
+   "160.00",
+   "435.00",
+   "215.00",
+   "192.96"
+  ],
+  "total": "1398.96",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
   "name": "12 kW load, single phase: no extra fixed charge",
   "home": {
    "phase": "single_phase",
