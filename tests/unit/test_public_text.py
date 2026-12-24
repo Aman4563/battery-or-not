@@ -25,7 +25,9 @@ NEGATED = re.compile(
     re.IGNORECASE,
 )
 INTERNAL_REFERENCE = re.compile(
-    r"\b(milestones?|rulings?)\b|\btasks?[-_\s]*#?\s*\d+|\bdocs/(sdd|plans)\b", re.IGNORECASE
+    r"\b(milestones?|rulings?)\b|\btasks?[-_\s]*#?\s*\d+|\bdocs/(sdd|plans)\b"
+    r"|\bthe\s+design\b|§",
+    re.IGNORECASE,
 )
 # Digits may follow a name, as in "Qwen3.5" or "gemma4:e4b". Letters may not.
 BRAND = re.compile(
@@ -201,13 +203,16 @@ def test_overclaim_pattern_ignores_honest_text(text: str) -> None:
         "Milestone two",
         "milestones",
         "docs/sdd/notes.md",
+        "in the design's words",
+        "The\ndesign says so",
+        "see §6.4",
     ],
 )
 def test_internal_reference_pattern(text: str) -> None:
     assert internal_references(text)
 
 
-@pytest.mark.parametrize("text", ["each task has tests", "1,140 tasks", "scheduling"])
+@pytest.mark.parametrize("text", ["each task has tests", "1,140 tasks", "scheduling", "by design"])
 def test_internal_reference_pattern_ignores_plain_words(text: str) -> None:
     assert not internal_references(text)
 

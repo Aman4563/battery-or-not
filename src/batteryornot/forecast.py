@@ -3,7 +3,7 @@ so the planner takes them as they are.
 
 `SimilarDays` is the second version. `AverageOfPastDays` was built first, by mistake: it averages
 every day since the start, so summer is still in it in winter. It is kept only so that the records
-made with it can be made again.
+made with it can be explained. It is in no comparison.
 """
 
 from collections import deque
@@ -83,14 +83,15 @@ class SimilarDays:
     there are count. With none, the present load goes on, with no sun and no car.
 
     One car stay is expected each day if any began in those days, at their average arrival, length
-    and need. Today is in no average. It only tells whether today's car has come.
+    and need, to the nearest step. Today is in no average. It only tells whether a car has come
+    today, and then no other is expected today. None is expected before a plugged-in car leaves.
     """
 
     def __init__(self) -> None:
         self._days: deque[_Seen] = deque(maxlen=DAYS)
         self._today: _Seen | None = None
-        self._last: tuple[datetime, datetime] | None = None
-        """When the latest car came and when it leaves."""
+        self._leaves: datetime | None = None
+        """When the latest car leaves."""
 
     def see(self, view: View) -> None:
         today = view.now.date()
@@ -100,9 +101,9 @@ class SimilarDays:
             self._today = _Seen(today)
         self._today.load[view.now.time()] = view.load_wh / 1000
         self._today.solar[view.now.time()] = view.solar_wh / 1000
-        if view.car and (self._last is None or self._last[1] != view.car.leaves):
-            self._last = (view.now, view.car.leaves)
-            self._today.stays.append((*self._last, view.car.need_wh / 1000))
+        if view.car and self._leaves != view.car.leaves:
+            self._leaves = view.car.leaves
+            self._today.stays.append((view.now, self._leaves, view.car.need_wh / 1000))
 
     def ahead(self, view: View, until: datetime) -> tuple[list[Ahead], list[CarStay]]:
         length = timedelta(minutes=view.minutes)
@@ -122,27 +123,34 @@ class SimilarDays:
 
     def _stays(self, now: datetime, length: timedelta, until: datetime) -> list[CarStay]:
         seen = [stay for day in self._days for stay in day.stays]
-        if not seen or not self._last:
+        if not seen or not self._today or not self._leaves:
             return []
         # Arrivals are averaged as distances from the latest one, so 23:00 and 01:00 give midnight.
         latest = seen[-1][0]
         half = DAY / 2
         apart = [(arrive - latest + half) % DAY - half for arrive, _, _ in seen]
-        arrive = latest + sum(apart, timedelta()) / len(seen)
+        mean = latest + sum(apart, timedelta()) / len(seen)
+        # Rounded once, on the clock, so that the hour at which it is asked changes nothing.
+        midnight = datetime.combine(mean.date(), time())
+        arrive = midnight + _steps(mean - midnight, length) * length
         lasts = sum((leave - came for came, leave, _ in seen), timedelta()) / len(seen)
-        count = max(round(min(lasts, DAY) / length), 1)
+        count = max(_steps(min(lasts, DAY), length), 1)
         # Rounding may shorten a stay, so the need is held to what the charger can give in it.
         need = min(fmean(need for _, _, need in seen), CAR_W / 1000 * (count * length / HOUR))
-        came, leaves = self._last
         first = now + length
         stays = []
         while arrive < until:
-            start = round((arrive - first) / length)
-            begin = first + start * length
-            if start >= 0 and begin < until and begin >= leaves and begin - came >= half:
+            another = arrive.date() == self._today.day and self._today.stays
+            if arrive >= max(first, self._leaves) and not another:
+                start = (arrive - first) // length
                 stays.append(CarStay(start, start + count, need))
             arrive += DAY
         return stays
+
+
+def _steps(span: timedelta, length: timedelta) -> int:
+    """To the nearest step, and up from the middle."""
+    return (2 * span + length) // (2 * length)
 
 
 def _apart(stays: list[CarStay]) -> list[CarStay]:

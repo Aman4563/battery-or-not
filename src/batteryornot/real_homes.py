@@ -1,17 +1,19 @@
 """Which real homes are good enough to use, and which group each of them is in.
 
-Both are settled before any rule or planner runs on a real home. A home is judged by the quality of
-its readings and never by what it uses or could save. Reading the files is not part of this.
+The groups are made from the full list of meters, before any reading is looked at. The rest is
+settled before any rule or planner runs on a real home. A home is judged by the quality of its
+readings and never by what it uses or could save. Reading the files is not part of this.
 """
 
 import math
 from calendar import monthrange
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from collections.abc import Iterable, Mapping, Sequence, Set
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from itertools import groupby
+from typing import Self
 
 MONTHS = tuple((2020, month) for month in range(4, 13)) + tuple((2021, m) for m in range(1, 4))
 """April 2020 to March 2021, the only whole settlement year in the data. It is a Covid year."""
@@ -20,7 +22,9 @@ GOOD_MINUTES = 45
 GOOD_PERCENT = 90
 """A month needs this share of good hours."""
 LONGEST_GAP = 24
-"""Hours without a good one that a month may have in a row."""
+"""Whole clock hours in a row that aren't good. Hours before or after the year don't count."""
+DONOR_DAYS = 14
+"""How far away the day may be that a bad hour is filled from. Set without seeing the data."""
 SALT = "battery-or-not, real homes, 2026-12-24"
 """Chosen before any file was opened. Changing it would move homes between the groups."""
 ENOUGH_HOMES = 30
@@ -28,16 +32,17 @@ ENOUGH_HOMES = 30
 FEW_HOURS = "too few good hours in a month"
 LONG_GAP = "a gap of more than a day"
 NO_USE = "a month without any use: a dead meter, or an empty home"
-NO_DONOR = "an hour that no other day can fill"
+NO_DONOR = "an hour that no day within 14 days can fill"
 
 HOUR = timedelta(hours=1)
+INDIA = timezone(timedelta(hours=5, minutes=30))
 Month = tuple[int, int]
 
 
 @dataclass(frozen=True)
 class Reading:
     start: datetime
-    """Local time."""
+    """In Indian time, and marked so. Whoever reads a file must find out which time it is in."""
     minutes: int
     wh: float | None
     """Energy used. None if the meter gave no value."""
@@ -45,6 +50,8 @@ class Reading:
     """False in a power cut. None if it wasn't recorded."""
 
     def __post_init__(self) -> None:
+        if self.start.utcoffset() != INDIA.utcoffset(None):
+            raise ValueError("a reading must be marked as Indian time")
         end = self.start.minute + self.minutes
         if self.start.second or self.start.microsecond or self.minutes <= 0 or end > 60:
             raise ValueError("a reading must be whole minutes within one hour")
@@ -68,10 +75,10 @@ class _Hour:
     """Use in the good minutes, scaled up to an hour if some are missing. In a cut it isn't scaled:
     little use is real there.
     """
-    supply_known: bool = False
     off: int = 0
-    """Minutes without supply, of those that count."""
-    on: int = 0
+    """Minutes recorded as off, with a good value or not."""
+    unknown: int = 60
+    """Minutes without a record of the supply."""
 
 
 def _hour(readings: Iterable[Reading]) -> _Hour:
@@ -86,20 +93,20 @@ def _hour(readings: Iterable[Reading]) -> _Hour:
     good = len(fine) >= GOOD_MINUTES
     known = [one for one in clear if one.supply is not None]
     counted = fine if good else known
-    off = sum(one.supply is False for one in counted)
-    cut = 2 * off > len(counted)
+    cut = 2 * sum(one.supply is False for one in counted) > len(counted)
     wh = sum((one.wh or 0.0) / one.minutes for one in fine)
     if good and not cut:
         wh *= 60 / len(fine)
-    return _Hour(good, cut, wh, bool(known), off, len(counted) - off)
+    off = sum(one.supply is False for one in known)
+    return _Hour(good, cut, wh, off, 60 - len(known))
 
 
 def _hours(readings: Iterable[Reading]) -> list[_Hour]:
     """Every hour of the year. A reading that came twice counts once. Minutes that two different
-    readings claim don't count.
+    readings claim don't count, for the supply either.
     """
-    first = datetime(*MONTHS[0], 1)
-    last = datetime(*MONTHS[-1], monthrange(*MONTHS[-1])[1]) + 24 * HOUR
+    first = datetime(*MONTHS[0], 1, tzinfo=INDIA)
+    last = datetime(*MONTHS[-1], monthrange(*MONTHS[-1])[1], tzinfo=INDIA) + 24 * HOUR
     found: defaultdict[int, set[Reading]] = defaultdict(set)
     for one in readings:
         if first <= one.start < last:
@@ -148,12 +155,14 @@ class HomeLoad:
     grid: tuple[bool, ...]
     filled: int
     """Bad hours, filled from other days."""
+    farthest_donor: int
+    """The most days between a filled hour and one that it was filled from. 0 if none was filled."""
     assumed_on: int
-    """Hours without a record of the supply. They count as on, so power cuts can be missed."""
+    """Minutes without a record of the supply in hours that count as on. Cuts can hide there."""
     off_ignored: int
-    """Minutes without supply in hours that count as on."""
+    """Minutes recorded as off in hours that count as on."""
     on_lost: int
-    """Minutes that weren't off in hours that count as cut."""
+    """Minutes not recorded as off in hours that count as cut."""
 
     @property
     def filled_share(self) -> float:
@@ -165,15 +174,17 @@ class Dropped:
     reasons: frozenset[str]
 
 
-def _donors(hours: Sequence[_Hour], at: int) -> list[float]:
-    """Use at the same time of day on the nearest day before and the nearest day after on which that
-    hour was good and not cut. A filled hour is never copied.
+def _donors(hours: Sequence[_Hour], at: int) -> list[int]:
+    """The same time of day on the nearest day before and the nearest day after on which that hour
+    was good and not cut, if they are near enough. A filled hour is never copied.
     """
-    sides = (range(at - 24, -1, -24), range(at + 24, len(hours), 24))
+    days = range(24, 24 * DONOR_DAYS + 1, 24)
+    sides = ([at - away for away in days], [at + away for away in days])
     nearest = (
-        next((hours[i] for i in s if hours[i].good and not hours[i].cut), None) for s in sides
+        next((i for i in s if 0 <= i < len(hours) and hours[i].good and not hours[i].cut), None)
+        for s in sides
     )
-    return [hour.wh for hour in nearest if hour]
+    return [i for i in nearest if i is not None]
 
 
 def home_load(readings: Iterable[Reading]) -> HomeLoad | Dropped:
@@ -186,19 +197,21 @@ def home_load(readings: Iterable[Reading]) -> HomeLoad | Dropped:
     reasons = {reason for wrong in _faults(hours).values() for reason in wrong}
     if reasons:
         return Dropped(frozenset(reasons))
-    load = []
+    load, farthest = [], 0
     for at, hour in enumerate(hours):
-        donors = [hour.wh] if hour.good else _donors(hours, at)
+        donors = [at] if hour.good else _donors(hours, at)
         if not donors:
             return Dropped(frozenset({NO_DONOR}))
-        load.append(round(sum(donors) / len(donors)))
+        load.append(round(sum(hours[i].wh for i in donors) / len(donors)))
+        farthest = max(farthest, *(abs(i - at) // 24 for i in donors))
     return HomeLoad(
         tuple(load),
         tuple(not hour.cut for hour in hours),
         filled=sum(not hour.good for hour in hours),
-        assumed_on=sum(not hour.supply_known for hour in hours),
+        farthest_donor=farthest,
+        assumed_on=sum(hour.unknown for hour in hours if not hour.cut),
         off_ignored=sum(hour.off for hour in hours if not hour.cut),
-        on_lost=sum(hour.on for hour in hours if hour.cut),
+        on_lost=sum(60 - hour.off for hour in hours if hour.cut),
     )
 
 
@@ -214,7 +227,10 @@ def dropped_by_reason(homes: Iterable[HomeLoad | Dropped]) -> Counter[str]:
 
 @dataclass(frozen=True)
 class Groups:
-    """Homes by meter. Each group is in hash order within its city."""
+    """Homes by meter. Each group is in hash order within its city.
+
+    `groups` puts every listed meter in one. `only` leaves the usable ones, and moves none.
+    """
 
     tuning: tuple[str, ...]
     validation: tuple[str, ...]
@@ -227,11 +243,30 @@ class Groups:
     @property
     def case_studies(self) -> bool:
         """Too few homes for an interval, so each is reported as a case."""
-        return len(self.names) < ENOUGH_HOMES
+        return len(self.tuning + self.validation + self.test) < ENOUGH_HOMES
+
+    def only(self, usable: Set[str]) -> Self:
+        """The groups without the homes that can't be used. No other home changes its group."""
+        if not usable <= self.names.keys():
+            raise ValueError("a home is not in the list that the groups were made from")
+
+        def keep(homes: tuple[str, ...]) -> tuple[str, ...]:
+            return tuple(home for home in homes if home in usable)
+
+        return replace(
+            self,
+            tuning=keep(self.tuning),
+            validation=keep(self.validation),
+            test=keep(self.test),
+        )
 
 
 def groups(cities: Mapping[str, str]) -> Groups:
-    """Share the usable homes out within each city: 60% tuning, 20% validation and 20% test."""
+    """Share all listed meters out within each city: 60% tuning, 20% validation and 20% test.
+
+    It must be given every meter in the files, before any is screened. A fifth is rounded to the
+    nearest whole number, so a city with one or two meters has them all in tuning.
+    """
 
     def place(home: str) -> str:
         return sha256(f"{SALT}|{home}".encode()).hexdigest()

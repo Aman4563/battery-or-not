@@ -2,12 +2,15 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from functools import partial
+from typing import Any
 
 import pytest
 
 from batteryornot.real_homes import (
     FEW_HOURS,
+    INDIA,
     LONG_GAP,
     NO_DONOR,
     NO_USE,
@@ -23,7 +26,8 @@ from batteryornot.real_homes import (
     usable_months,
 )
 
-APRIL = datetime(2020, 4, 1)
+india = partial(datetime, tzinfo=INDIA)
+APRIL = india(2020, 4, 1)
 YEAR = [(2020, month) for month in range(4, 13)] + [(2021, month) for month in range(1, 4)]
 Change = Callable[[Reading], Reading | None]
 
@@ -46,7 +50,7 @@ def test_a_whole_year_is_usable() -> None:
 
 
 def test_one_bad_month_makes_the_home_unusable() -> None:
-    bad = readings(without(datetime(2020, 7, 5), 25))
+    bad = readings(without(india(2020, 7, 5), 25))
     assert usable_months(bad) == set(YEAR) - {(2020, 7)}
     assert not is_usable_home(bad)
 
@@ -57,26 +61,70 @@ def test_no_readings_give_no_months() -> None:
 
 @pytest.mark.parametrize(("hours", "fine"), [(24, True), (25, False)])
 def test_a_gap_may_last_a_day(hours: int, fine: bool) -> None:
-    assert ((2020, 7) in usable_months(readings(without(datetime(2020, 7, 5), hours)))) is fine
+    assert ((2020, 7) in usable_months(readings(without(india(2020, 7, 5), hours)))) is fine
 
 
 def test_a_long_gap_over_a_month_end_spoils_both_months() -> None:
-    gap = readings(without(datetime(2020, 7, 31, 12), 25))
+    gap = readings(without(india(2020, 7, 31, 12), 25))
     assert usable_months(gap) == set(YEAR) - {(2020, 7), (2020, 8)}
 
 
-@pytest.mark.parametrize(("lost", "fine"), [(72, True), (73, False)])
-def test_nine_hours_in_ten_must_be_good(lost: int, fine: bool) -> None:
-    """June has 720 hours. The lost ones are spread out, so no gap is long."""
-    gone = {datetime(2020, 6, 1) + timedelta(hours=9 * i) for i in range(lost)}
+@pytest.mark.parametrize(
+    ("month", "lost", "fine"),
+    [
+        ((2020, 6), 72, True),
+        ((2020, 6), 73, False),
+        ((2020, 7), 74, True),
+        ((2020, 7), 75, False),
+        ((2021, 2), 67, True),
+        ((2021, 2), 68, False),
+    ],
+)
+def test_nine_hours_in_ten_must_be_good(month: tuple[int, int], lost: int, fine: bool) -> None:
+    """The months have 720, 744 and 672 hours. The lost ones are spread out, so no gap is long."""
+    gone = {india(*month, 1) + timedelta(hours=9 * i) for i in range(lost)}
     found = usable_months(readings(lambda r: None if r.start.replace(minute=0) in gone else r))
-    assert ((2020, 6) in found) is fine
+    assert (month in found) is fine
 
 
-@pytest.mark.parametrize(("kept", "fine"), [(45, True), (42, False)])
+@pytest.mark.parametrize(("kept", "fine"), [(45, True), (44, False), (43, False)])
 def test_an_hour_needs_three_quarters_of_its_minutes(kept: int, fine: bool) -> None:
-    some = readings(lambda r: r if r.start.minute < kept else None, days=30, minutes=3)
+    some = readings(lambda r: replace(r, minutes=kept), days=30, minutes=60)
     assert ((2020, 4) in usable_months(some)) is fine
+
+
+@pytest.mark.parametrize("start", [APRIL, india(2021, 3, 30)])
+@pytest.mark.parametrize(("hours", "fine"), [(24, True), (25, False)])
+def test_a_gap_that_runs_past_the_year_counts_only_inside_it(
+    start: datetime, hours: int, fine: bool
+) -> None:
+    """There is nothing before April and nothing after March, so those gaps have no other end."""
+    if start != APRIL:
+        start = india(2021, 3, 31, 23) - timedelta(hours=hours - 1)
+    assert is_usable_home(readings(without(start, hours))) is fine
+
+
+@pytest.mark.parametrize(("kept", "fine"), [(45, True), (44, False)])
+def test_a_part_hour_belongs_to_the_gap_unless_it_is_good(kept: int, fine: bool) -> None:
+    end = india(2020, 7, 6)
+
+    def change(r: Reading) -> Reading | None:
+        if end - timedelta(hours=24) <= r.start < end:
+            return None
+        return replace(r, minutes=kept) if r.start == end else r
+
+    assert ((2020, 7) in usable_months(readings(change, minutes=60))) is fine
+
+
+def test_use_in_a_bad_hour_shows_that_the_meter_works() -> None:
+    def change(r: Reading) -> Reading | None:
+        if r.start.month != 5:
+            return r
+        if r.start.day == 9 and r.start.hour == 7:
+            return r if r.start.minute == 0 else None
+        return replace(r, wh=0.0)
+
+    assert usable_months(readings(change)) == set(YEAR)
 
 
 @pytest.mark.parametrize("wh", [None, -1.0, float("nan"), float("inf")])
@@ -87,7 +135,7 @@ def test_a_value_that_cannot_be_is_no_reading(wh: float | None) -> None:
 
 def test_a_power_cut_is_not_a_gap() -> None:
     def cut(r: Reading) -> Reading:
-        dark = datetime(2020, 5, 3) <= r.start < datetime(2020, 5, 6)
+        dark = india(2020, 5, 3) <= r.start < india(2020, 5, 6)
         return replace(r, wh=None, supply=False) if dark else r
 
     assert is_usable_home(readings(cut))
@@ -125,6 +173,18 @@ def test_readings_that_disagree_or_overlap_count_as_none() -> None:
 def test_order_and_other_years_do_not_matter() -> None:
     before = [replace(r, start=r.start - timedelta(days=400)) for r in readings(days=30)]
     assert usable_months([*reversed(readings()), *before]) == set(YEAR)
+
+
+@pytest.mark.parametrize("zone", [None, UTC])
+def test_a_time_that_is_not_marked_as_indian_is_refused(zone: Any) -> None:
+    with pytest.raises(ValueError, match="Indian time"):
+        Reading(datetime(2020, 4, 1, tzinfo=zone), 3, 1.0)
+
+
+def test_utc_must_be_converted_and_then_falls_in_the_right_hour() -> None:
+    assert (
+        Reading(datetime(2020, 3, 31, 18, 30, tzinfo=UTC).astimezone(INDIA), 30, 1.0).start == APRIL
+    )
 
 
 @pytest.mark.parametrize(
@@ -173,6 +233,7 @@ def test_a_bad_hour_is_the_average_of_the_nearest_good_day_on_each_side() -> Non
     # Days 9 and 13 used 200 and 280 Wh. A filled hour is never copied on.
     assert [found.load[hour(d, 7)] for d in (9, 10, 11, 12, 13)] == [200, 240, 240, 240, 280]
     assert found.filled == 3
+    assert found.farthest_donor == 3  # Day 10 is one day from day 9 and three from day 13.
     assert found.filled_share == 3 / (365 * 24)
 
 
@@ -198,7 +259,56 @@ def test_only_good_minutes_decide_whether_a_good_hour_is_a_cut() -> None:
 
     found = loaded(change, minutes=3)
     assert not found.grid[hour(10, 7)]
-    assert (found.on_lost, found.load[hour(10, 7)]) == (21, 140)
+    assert (found.on_lost, found.load[hour(10, 7)]) == (36, 140)
+
+
+def test_minutes_off_are_counted_in_an_hour_that_is_on_even_with_a_faulty_value() -> None:
+    def change(r: Reading) -> Reading:
+        return replace(r, supply=False) if on(10, 7)(r) and r.start.minute >= 45 else r
+
+    found = loaded(change, minutes=3)
+    assert found.grid[hour(10, 7)]
+    assert (found.off_ignored, found.on_lost) == (15, 0)
+
+
+def test_minutes_without_a_supply_record_are_counted_in_part_hours_too() -> None:
+    def change(r: Reading) -> Reading | None:
+        if on(10, 7)(r):
+            return replace(r, supply=None) if r.start.minute else r
+        return None if on(12, 7)(r) and r.start.minute else r
+
+    assert loaded(change).assumed_on == 60
+
+
+@pytest.mark.parametrize(("away", "fine"), [(14, True), (15, False)])
+def test_a_donor_is_at_most_fourteen_days_away(away: int, fine: bool) -> None:
+    """Every hour from 07:00 is a cut near day 100, so the nearest donors are the same way off."""
+
+    def change(r: Reading) -> Reading | None:
+        day = (r.start - APRIL).days
+        if r.start.hour != 7 or abs(day - 100) >= away:
+            return per_day(r)
+        return None if day == 100 else replace(r, wh=0.0, supply=False)
+
+    found = home_load(readings(change))
+    if fine:
+        assert isinstance(found, HomeLoad)
+        assert found.farthest_donor == 14
+        assert found.load[hour(100, 7)] == 20 * 101
+    else:
+        assert found == Dropped(frozenset({NO_DONOR}))
+
+
+def test_a_donor_too_far_off_is_left_out_when_the_other_side_has_one() -> None:
+    def change(r: Reading) -> Reading | None:
+        day = (r.start - APRIL).days
+        if r.start.hour != 7 or not 85 < day < 103:
+            return per_day(r)
+        return None if day == 100 else replace(r, wh=0.0, supply=False)
+
+    found = loaded(change)
+    assert found.load[hour(100, 7)] == 20 * 104
+    assert found.farthest_donor == 3
 
 
 def test_a_cut_hour_is_never_copied_into_a_bad_one() -> None:
@@ -232,7 +342,7 @@ def test_recorded_supply_is_used_for_a_bad_hour() -> None:
     found = loaded(change)
     assert not found.grid[hour(10, 7)]
     assert found.grid[hour(11, 7)]
-    assert (found.filled, found.assumed_on) == (2, 0)
+    assert (found.filled, found.assumed_on, found.on_lost) == (2, 0, 30)
 
 
 def test_missing_supply_counts_as_on_and_is_counted() -> None:
@@ -241,7 +351,7 @@ def test_missing_supply_counts_as_on_and_is_counted() -> None:
 
     found = loaded(change)
     assert all(found.grid)
-    assert (found.filled, found.assumed_on) == (1, 3)
+    assert (found.filled, found.assumed_on) == (1, 180)
 
 
 @pytest.mark.parametrize(("kept", "wh"), [(45, 400), (57, 400), (60, 400)])
@@ -278,14 +388,14 @@ def test_a_cut_hour_with_minutes_missing_is_not_scaled() -> None:
     found = loaded(change, minutes=3)
     assert not found.grid[hour(10, 7)]
     assert found.load[hour(10, 7)] == 6 * 20
-    assert (found.on_lost, found.filled) == (18, 0)
+    assert (found.on_lost, found.filled) == (30, 0)
 
 
 def test_dropped_homes_are_counted_by_every_reason() -> None:
-    gone = {datetime(2020, 6, 1) + timedelta(hours=9 * i) for i in range(73)}
+    gone = {india(2020, 6, 1) + timedelta(hours=9 * i) for i in range(73)}
     homes = {
         "fine": readings(),
-        "gap": readings(without(datetime(2020, 7, 5), 25)),
+        "gap": readings(without(india(2020, 7, 5), 25)),
         "empty": readings(lambda r: replace(r, wh=0.0) if r.start.month == 5 else r),
         "sparse": readings(lambda r: None if r.start.replace(minute=0) in gone else r),
         "nothing": [],
@@ -318,11 +428,13 @@ def test_the_order_that_homes_are_given_in_changes_nothing() -> None:
     assert groups(dict(reversed(CITIES.items()))) == groups(CITIES)
 
 
-def test_the_groups_and_the_salt_are_fixed() -> None:
+def test_the_groups_the_names_and_the_salt_are_fixed() -> None:
     """If this fails, homes have moved between groups. That must never happen by accident."""
     assert SALT == "battery-or-not, real homes, 2026-12-24"
     found = groups({f"m{i}": "Mathura" for i in range(10)})
     assert (found.tuning, found.validation, found.test) == PINNED
+    order = ("m1", "m3", "m5", "m4", "m7", "m6", "m2", "m8", "m0", "m9")
+    assert found.names == {home: f"home-{i:03}" for i, home in enumerate(order, 1)}
 
 
 def test_new_names_do_not_show_the_meter() -> None:
@@ -331,6 +443,32 @@ def test_new_names_do_not_show_the_meter() -> None:
     assert sorted(found.names.values()) == [f"home-{i:03}" for i in range(1, 94)]
 
 
-def test_fewer_than_thirty_homes_are_case_studies() -> None:
-    assert groups(dict(list(CITIES.items())[:29])).case_studies
-    assert not groups(dict(list(CITIES.items())[:30])).case_studies
+def test_dropping_any_home_moves_no_other() -> None:
+    listed = {f"m{i}": "Mathura" for i in range(48)}
+    whole = groups(listed)
+    assert [len(part) for part in parts(whole)] == [28, 10, 10]
+    for gone in listed:
+        kept = whole.only(set(listed) - {gone})
+        for before, after in zip(parts(whole), parts(kept), strict=True):
+            assert after == tuple(home for home in before if home != gone)
+        assert kept.names == whole.names
+
+
+def test_only_listed_homes_can_be_kept() -> None:
+    with pytest.raises(ValueError, match="not in the list"):
+        groups(CITIES).only({"m1", "x9"})
+
+
+@pytest.mark.parametrize(
+    ("homes", "sizes"),
+    [(1, [1, 0, 0]), (2, [2, 0, 0]), (3, [1, 1, 1]), (7, [5, 1, 1]), (8, [4, 2, 2])],
+)
+def test_small_cities(homes: int, sizes: list[int]) -> None:
+    found = groups({f"m{i}": "Mathura" for i in range(homes)})
+    assert [len(part) for part in parts(found)] == sizes
+
+
+def test_fewer_than_thirty_usable_homes_are_case_studies() -> None:
+    whole, homes = groups(CITIES), sorted(CITIES)
+    assert whole.only(set(homes[:29])).case_studies
+    assert not whole.only(set(homes[:30])).case_studies

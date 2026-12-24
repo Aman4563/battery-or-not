@@ -219,6 +219,47 @@ def test_a_car_that_came_and_left_early_is_not_expected_again_that_day() -> None
     assert now.now + timedelta(hours=1 + stay.arrive) == at(4, 19)
 
 
+def test_no_other_car_is_expected_on_a_day_when_one_has_come() -> None:
+    """The car came at 05:00 and left at 06:00. The usual 19:00 is 14 hours later, but today."""
+    before = tuple((at(day, 19), at(day + 1, 4), 5000) for day in range(3))
+    for now_hour in (5, 6, 12, 18):
+        forecast, now = shown(at(3, now_hour), stays=(*before, (at(3, 5), at(3, 6), 3000)))
+        _, expected = forecast.ahead(now, at(5))
+        assert [now.now + timedelta(hours=1 + stay.arrive) for stay in expected] == [at(4, 19)]
+
+
+def test_yesterdays_car_does_not_stand_for_todays() -> None:
+    stays = ((at(0, 12), at(0, 14), 4000), (at(1, 23), at(2, 1), 4000))
+    forecast, now = shown(at(2, 3), stays=stays)
+    _, expected = forecast.ahead(now, at(3))
+    assert len(expected) == 1
+
+
+@pytest.mark.parametrize("arrivals", [(18, 19), (17, 18)])
+def test_an_arrival_between_two_steps_stays_the_same_all_day(arrivals: tuple[int, int]) -> None:
+    stays = tuple((at(day, hour), at(day + 1, 6), 5000) for day, hour in enumerate(arrivals))
+    told = set()
+    for now_hour in range(7, 16):
+        forecast, now = shown(at(2, now_hour), stays=stays)
+        [stay] = forecast.ahead(now, at(3))[1]
+        told.add((now.now + timedelta(hours=1 + stay.arrive), stay.leave - stay.arrive))
+    # Halves go up: the later hour, and 11.5 or 12.5 hours to 12 or 13.
+    assert told == {(at(2, arrivals[1]), 30 - arrivals[0])}
+
+
+def test_an_arrival_goes_to_the_nearest_step() -> None:
+    stays = ((at(0, 18), at(1, 6), 5000), (at(1, 19), at(2, 7), 5000), (at(2, 19), at(3, 7), 5000))
+    forecast, now = shown(at(3, 8), stays=stays)
+    [stay] = forecast.ahead(now, at(4))[1]
+    assert now.now + timedelta(hours=1 + stay.arrive) == at(3, 19)
+
+
+def test_expected_stays_of_more_than_a_day_do_not_overlap() -> None:
+    forecast, now = shown(at(3, 2), stays=((at(0, 18), at(2, 6), 9000),))
+    expected = forecast.ahead(now, at(6))[1]
+    assert [(stay.arrive, stay.leave) for stay in expected] == [(15, 39), (39, 63), (63, 87)]
+
+
 def test_an_expected_stay_has_time_for_its_need() -> None:
     stays = ((at(0, 18), at(0, 19), 9000), (at(1, 18), at(1, 20), 9000))
     forecast, now = shown(at(2, 1), stays=stays)

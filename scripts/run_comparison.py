@@ -27,10 +27,9 @@ from pathlib import Path
 from batteryornot.bill import ways
 from batteryornot.cli import CACHE
 from batteryornot.compare import Comparison, Reading, compare, example_home, split
-from batteryornot.forecast import AverageOfPastDays, SimilarDays
 from batteryornot.home import NO_BATTERY, Battery, HomeYear, simulated_home, sun_year
 from batteryornot.outlook import Setting
-from batteryornot.planner import NODES, Forecast, Known, Planner, SameAsYesterday
+from batteryornot.planner import NODES, Forecast, Planner, SameAsYesterday
 from batteryornot.sim import Run, score, simulate
 from batteryornot.solar import read_power
 from batteryornot.tariff import SCALE, load
@@ -41,15 +40,13 @@ START = date(2026, 4, 1)
 WEARS: tuple[float, ...] = (4.0, 1.0)
 """Rupees a kWh of wear. Rs 4 is the main case and runs first; Rs 1 is the second."""
 
-FORECASTS: dict[str, Callable[[HomeYear, int], Forecast]] = {
-    "naive": lambda home, solar_w: SameAsYesterday(),
-    "similar": lambda home, solar_w: SimilarDays(),
-    "known": Known,
-    "average": lambda home, solar_w: AverageOfPastDays(),
+FORECASTS: dict[str, Callable[[], Forecast]] = {"naive": SameAsYesterday}
+REFUSED = {
+    "average": "it was built by mistake and is in no decision",
+    "similar": "it waits for real homes",
+    "known": "it sees the future, and that check was cancelled",
 }
-"""naive is version 1 and similar is version 2. known sees the future, so it is only a diagnostic.
-average was built by mistake and is in no decision.
-"""
+"""Every home in this script is made up, and only the first forecast is compared on those."""
 
 ARMS: tuple[tuple[str, str | None], ...] = (
     ("kerala-lt1", "kerala-2025-net-metering"),
@@ -112,7 +109,7 @@ def run_planner(job: tuple[str, Reading, float, HomeYear, str]) -> PlannerResult
     tariff = load(tariff_id)
     planner = Planner(
         Setting(reading.home, tariff, BATTERY, wear, reading.choices),
-        FORECASTS[forecast](one, reading.home.solar_w),
+        FORECASTS[forecast](),
     )
     run = simulate(one, BATTERY, reading.home.solar_w, planner)
     return PlannerResult(
@@ -303,11 +300,16 @@ def main() -> None:
     options.add_argument("--minutes", type=float, default=40.0)
     options.add_argument("--dry-run", action="store_true")
     options.add_argument("--check-split", metavar="TARIFF")
-    options.add_argument("--forecast", choices=sorted(FORECASTS), default="naive")
+    options.add_argument("--forecast", choices=[*FORECASTS, *REFUSED], default="naive")
     options.add_argument(
         "--wears", type=float, nargs="*", default=list(WEARS), help="Wear rates to run."
     )
     asked = options.parse_args()
+    if asked.forecast in REFUSED:
+        options.error(
+            f"{asked.forecast} is not run on made-up homes: {REFUSED[asked.forecast]}. "
+            "See docs/comparison.md."
+        )
     print(
         f"NODES={NODES}, forecast={asked.forecast}. "
         "SIMULATED homes; nothing here is a claim about real homes."
