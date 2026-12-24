@@ -6,11 +6,12 @@ setup and every later change, with what was known when each was written.
 
 ## Rules in force
 
-As of 24 December 2026, after the [fourth correction](#fourth-correction-24-december-2026).
+As of 24 December 2026, after the [fifth correction](#fifth-correction-24-december-2026).
 
 **What has been run.** Version 1 of the forecast, on two made-up homes. That was a rehearsal. It decides
-nothing, and its figures are not published. No more runs are made on made-up homes, and the script refuses
-other forecasts on them.
+nothing, and its figures are not published. There are also 14 records for Kerala, made on the same homes
+with a forecast that was built by mistake. Their costs stay unopened. They are used for nothing and won't
+be reported. No more runs are made on made-up homes, and the script refuses other forecasts on them.
 
 **Forecasts.** Version 1, `SameAsYesterday`, repeats the last day. Version 2, `SimilarDays`, averages the
 last 7 complete days. Neither is tuned. A version that plans for several possible days at once isn't built.
@@ -23,7 +24,7 @@ the validation homes. The test homes are opened once, at the end.
 best tuned rule less that of the planner, averaged over all the validation homes. The cost is the yearly
 bill, the wear, and the energy that a car missed at ₹25 a kWh. There are four arms: Kerala with net
 metering, Kerala with net billing, Bihar and Maharashtra. Each is run under every reading of its solar
-rules.
+rules. These arms and readings are fixed.
 
 **The threshold.** A gain of at least ₹500 a year, or at least 3% of the best tuned rule's cost.
 
@@ -37,8 +38,9 @@ rules.
 
 If the data on real homes can't be had, this stays undecided and the learned policy stays closed.
 
-**Still open.** For real homes: the car stays, the size of the solar plant and the connected load, the
-weather and which tariffs apply. Also how many homes are run. All of it is fixed here before the first
+**Still open.** For real homes: which dated tariff file of each arm is applied to their year, the size of
+the battery, the size of the solar plant, the connected load, the car stays and the weather. Also how
+many homes are run. All of it, the tariff files and the battery included, is fixed here before the first
 run.
 
 ## The first setup
@@ -176,7 +178,8 @@ opened. Where it differs from the section above, it replaces that.
 first, `AverageOfPastDays`, averages every day since the start. The section above wrongly gives it
 as the version that was meant. 14 records, all for Kerala, had been made with it when this was found. Only
 their names, count, format and timings had been looked at, not their costs. They stay as a partial
-extra: no more are made, they are reported whatever they say, and the gate never uses them.
+extra: no more are made, ~~they are reported whatever they say~~ (replaced in the fifth correction), and the
+gate never uses them.
 
 **Version 2 is now `SimilarDays`.** It averages the last 7 complete days, slot by slot. That "similar"
 means this is our choice. Seven days hold each weekday once and
@@ -272,9 +275,14 @@ file on real homes opened.
 They now say the same in their own words. That cleaning up changed no rule, and the git history has the
 earlier text. The rules that did change are the ones below.
 
-**Two forecasts together.** Until now it was not said how versions 1 and 2 combine. An arm must reach the
-threshold under every reading with one and the same forecast for the learned policy to be tried in full. It
-is skipped only if no arm reaches it under any reading with either. Anything in between "depends on the
+**Two edits to the history.** The section on forecast versions had said that it was added "before any
+forecast-version number existed". That was wrong, since version 1's results were known, and it now says so.
+The second and third corrections were given a note that version 1's rupee results were known when they were
+written.
+
+**Two forecasts together.** The first correction had already said that the learned policy is skipped only if
+no arm reaches the threshold with either forecast. What was missing is when it is tried in full: an arm must
+reach the threshold under every reading with one and the same forecast. Anything in between "depends on the
 reading".
 
 **Version 2's car.** The code didn't follow the rule that today's car isn't expected twice: a car that
@@ -288,6 +296,21 @@ expected to begin before a plugged-in car leaves. Version 2 had not been run thr
 screened, an hour is filled from at most 14 days away, and the counts beside each home are defined by the
 minute.
 
+## Fifth correction, 24 December 2026
+
+**The 14 records.** The first correction promised to report the 14 Kerala records made with the mistaken
+forecast, whatever they say. **This replaces that promise.** They stay unopened, are used for nothing and
+won't be reported, because they come from made-up homes and from a forecast that was built by mistake.
+This was decided with their costs still unopened, so what they say played no part in it.
+
+**What is open for real homes.** The rules in force called the tariffs open and the arms fixed. The four
+arms and their readings are fixed. What is open is which dated tariff file is applied to the real homes'
+year. The size of the battery is open too. Both are fixed before the first run.
+
+**A smaller set of homes** is taken in hash order within each group and city, and not only within each
+city, so that no group can disappear.
+
 ## Results
 
-Version 1's are kept local, outside this repository, since the homes are simulated. There are no others.
+Version 1's are kept local, outside this repository, since the homes are simulated. The 14 records of the
+mistaken forecast are kept there too, unopened, and won't be reported. There are no others.

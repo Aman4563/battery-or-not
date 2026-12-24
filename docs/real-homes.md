@@ -100,14 +100,14 @@ again.
 
 With fewer than 30 usable homes, each is reported as a case study, without intervals.
 
-If all of them would take too long to run, a smaller set is taken in hash order within each city. Its
-size is fixed before any run on real homes. No reading of the solar rules is left out, because the
-decision needs them all.
+If all of them would take too long to run, a smaller set is taken in hash order within each group and
+city, so that no group can disappear. Its size is fixed before any run on real homes. No reading of the
+solar rules is left out, because the decision needs them all.
 
 ## Still open
 
-The car stays, the size of the solar plant and the connected load, the weather and the tariffs for these
-homes. All are fixed before the first run.
+For these homes: which dated tariff file is applied to their year, the size of the battery, the size of
+the solar plant, the connected load, the car stays and the weather. All are fixed before the first run.
 
 ## What the test can't show
 
@@ -123,3 +123,5 @@ the same weather.
   rule and the rule for small cities are new. The counts beside each home were of hours or of good
   minutes only, and are now of all minutes. The wording no longer leans on a private planning document.
   The git history has the earlier text.
+- **24 December 2026, later.** A smaller set of homes is taken within each group and city, and not only
+  within each city. The list of what is open names the tariff file and the battery.
