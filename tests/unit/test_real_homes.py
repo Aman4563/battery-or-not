@@ -7,10 +7,18 @@ from datetime import datetime, timedelta
 import pytest
 
 from batteryornot.real_homes import (
+    FEW_HOURS,
+    LONG_GAP,
+    NO_DONOR,
+    NO_USE,
     SALT,
+    Dropped,
     Groups,
+    HomeLoad,
     Reading,
+    dropped_by_reason,
     groups,
+    home_load,
     is_usable_home,
     usable_months,
 )
@@ -128,6 +136,164 @@ def test_the_reader_must_hand_over_whole_minutes_within_one_hour(
 ) -> None:
     with pytest.raises(ValueError, match="within one hour"):
         usable_months([Reading(start, minutes, 1.0)])
+
+
+def loaded(change: Change = lambda r: r, *, minutes: int = 30) -> HomeLoad:
+    found = home_load(readings(change, minutes=minutes))
+    assert isinstance(found, HomeLoad)
+    return found
+
+
+def hour(day: int, at: int) -> int:
+    """The place of an hour in the year. Day 0 is 1 April."""
+    return day * 24 + at
+
+
+def on(day: int, *hours: int) -> Callable[[Reading], bool]:
+    return lambda r: (
+        r.start.date() == (APRIL + timedelta(days=day)).date() and r.start.hour in hours
+    )
+
+
+def per_day(r: Reading) -> Reading:
+    """Every half hour uses ten Wh for each day since the start, plus ten."""
+    return replace(r, wh=10.0 * ((r.start - APRIL).days + 1))
+
+
+def test_a_whole_year_is_taken_as_it_is() -> None:
+    found = loaded(per_day)
+    assert found.load == tuple(20 * (i // 24 + 1) for i in range(365 * 24))
+    assert all(found.grid)
+    assert (found.filled, found.assumed_on, found.off_ignored, found.on_lost) == (0, 0, 0, 0)
+
+
+def test_a_bad_hour_is_the_average_of_the_nearest_good_day_on_each_side() -> None:
+    gone = (on(10, 7), on(11, 7), on(12, 7))
+    found = loaded(lambda r: None if any(g(r) for g in gone) else per_day(r))
+    # Days 9 and 13 used 200 and 280 Wh. A filled hour is never copied on.
+    assert [found.load[hour(d, 7)] for d in (9, 10, 11, 12, 13)] == [200, 240, 240, 240, 280]
+    assert found.filled == 3
+    assert found.filled_share == 3 / (365 * 24)
+
+
+@pytest.mark.parametrize(("day", "donor"), [(0, 1), (364, 363)])
+def test_at_the_ends_of_the_year_one_side_is_enough(day: int, donor: int) -> None:
+    found = loaded(lambda r: None if on(day, 7)(r) else per_day(r))
+    assert found.load[hour(day, 7)] == 20 * (donor + 1)
+
+
+def test_the_first_day_can_be_copied_from() -> None:
+    found = loaded(lambda r: None if on(1, 7)(r) else per_day(r))
+    assert found.load[hour(1, 7)] == (20 + 60) / 2
+
+
+def test_only_good_minutes_decide_whether_a_good_hour_is_a_cut() -> None:
+    """24 minutes off and 21 on are good. The last 15 have the supply on but no value."""
+
+    def change(r: Reading) -> Reading:
+        if not on(10, 7)(r):
+            return r
+        dark, blank = r.start.minute < 24, r.start.minute >= 45
+        return replace(r, wh=None if dark or blank else 20.0, supply=not dark)
+
+    found = loaded(change, minutes=3)
+    assert not found.grid[hour(10, 7)]
+    assert (found.on_lost, found.load[hour(10, 7)]) == (21, 140)
+
+
+def test_a_cut_hour_is_never_copied_into_a_bad_one() -> None:
+    def change(r: Reading) -> Reading | None:
+        if on(10, 7)(r):
+            return None
+        return replace(r, wh=0.0, supply=False) if on(9, 7)(r) or on(11, 7)(r) else per_day(r)
+
+    found = loaded(change)
+    assert found.load[hour(10, 7)] == (180 + 260) / 2
+    assert [found.load[hour(d, 7)] for d in (9, 11)] == [0, 0]
+
+
+def test_a_bad_hour_with_nothing_to_copy_drops_the_home() -> None:
+    def change(r: Reading) -> Reading | None:
+        if r.start.hour != 7:
+            return r
+        return None if on(100, 7)(r) else replace(r, wh=0.0, supply=False)
+
+    assert home_load(readings(change)) == Dropped(frozenset({NO_DONOR}))
+    assert usable_months(readings(change)) == set(YEAR)
+    assert not is_usable_home(readings(change))
+
+
+def test_recorded_supply_is_used_for_a_bad_hour() -> None:
+    def change(r: Reading) -> Reading | None:
+        if on(10, 7)(r):  # The supply was off for the half that was recorded.
+            return replace(r, wh=None, supply=False) if r.start.minute == 0 else None
+        return replace(r, wh=None, supply=True) if on(11, 7)(r) else per_day(r)
+
+    found = loaded(change)
+    assert not found.grid[hour(10, 7)]
+    assert found.grid[hour(11, 7)]
+    assert (found.filled, found.assumed_on) == (2, 0)
+
+
+def test_missing_supply_counts_as_on_and_is_counted() -> None:
+    def change(r: Reading) -> Reading | None:
+        return None if on(10, 7)(r) else replace(r, supply=None) if on(20, 8, 9)(r) else r
+
+    found = loaded(change)
+    assert all(found.grid)
+    assert (found.filled, found.assumed_on) == (1, 3)
+
+
+@pytest.mark.parametrize(("kept", "wh"), [(45, 400), (57, 400), (60, 400)])
+def test_an_hour_with_some_minutes_missing_is_scaled_up(kept: int, wh: int) -> None:
+    def change(r: Reading) -> Reading | None:
+        r = replace(r, wh=20.0)
+        return None if on(10, 7)(r) and r.start.minute >= kept else r
+
+    found = loaded(change, minutes=3)
+    assert found.load[hour(10, 7)] == wh
+    assert found.filled == 0
+
+
+@pytest.mark.parametrize(("off", "cut"), [(30, False), (33, True)])
+def test_a_cut_hour_is_off_for_more_than_half_and_is_not_scaled(off: int, cut: bool) -> None:
+    def change(r: Reading) -> Reading:
+        dark = on(10, 7)(r) and r.start.minute < off
+        return replace(r, wh=None, supply=False) if dark else replace(r, wh=20.0)
+
+    found = loaded(change, minutes=3)
+    assert found.grid[hour(10, 7)] is not cut
+    assert found.load[hour(10, 7)] == 20 * (60 - off) // 3
+    assert (found.off_ignored, found.on_lost) == ((0, 60 - off) if cut else (off, 0))
+
+
+def test_a_cut_hour_with_minutes_missing_is_not_scaled() -> None:
+    def change(r: Reading) -> Reading | None:
+        if not on(10, 7)(r):
+            return replace(r, wh=20.0)
+        if r.start.minute >= 48:
+            return None
+        return replace(r, wh=None, supply=False) if r.start.minute < 30 else replace(r, wh=20.0)
+
+    found = loaded(change, minutes=3)
+    assert not found.grid[hour(10, 7)]
+    assert found.load[hour(10, 7)] == 6 * 20
+    assert (found.on_lost, found.filled) == (18, 0)
+
+
+def test_dropped_homes_are_counted_by_every_reason() -> None:
+    gone = {datetime(2020, 6, 1) + timedelta(hours=9 * i) for i in range(73)}
+    homes = {
+        "fine": readings(),
+        "gap": readings(without(datetime(2020, 7, 5), 25)),
+        "empty": readings(lambda r: replace(r, wh=0.0) if r.start.month == 5 else r),
+        "sparse": readings(lambda r: None if r.start.replace(minute=0) in gone else r),
+        "nothing": [],
+    }
+    found = {name: home_load(home) for name, home in homes.items()}
+    assert isinstance(found["fine"], HomeLoad)
+    assert found["nothing"] == Dropped(frozenset({FEW_HOURS, LONG_GAP}))
+    assert dropped_by_reason(found.values()) == {LONG_GAP: 2, NO_USE: 1, FEW_HOURS: 2}
 
 
 PINNED = (("m7", "m6", "m2", "m8", "m0", "m9"), ("m1", "m3"), ("m5", "m4"))

@@ -13,6 +13,7 @@ import pytest
 import batteryornot.planner
 from batteryornot.bill import Bank, Home, bill, surplus_rate
 from batteryornot.equations import Carried
+from batteryornot.forecast import SimilarDays
 from batteryornot.home import Battery, HomeYear, Session
 from batteryornot.meter import Step, read_meter
 from batteryornot.outlook import Outlook, Priced, Schedule, Setting, Worth
@@ -32,7 +33,7 @@ from batteryornot.planner import (
     build,
 )
 from batteryornot.rules import DO_NOTHING, RULES, Rule, tune
-from batteryornot.sim import Action, Controller, View, score, simulate
+from batteryornot.sim import CAR_W, Action, Controller, View, score, simulate
 from batteryornot.solver import Lin, NoPlan, Problem, Solution, total
 from batteryornot.steps import Ahead, CarStay
 from batteryornot.tariff import NetMetering, load
@@ -212,6 +213,24 @@ def check_no_look_ahead(make: Callable[[HomeYear], Controller], home: HomeYear) 
 def test_the_future_never_changes_what_the_planner_asks_for(tariff_id: str, scheme: str) -> None:
     here = setting(tariff_id, scheme)
     check_no_look_ahead(lambda _: Planner(here, SameAsYesterday()), days_of(3, days=6))
+
+
+def test_the_planner_runs_on_the_average_of_similar_days() -> None:
+    here, home = setting("bihar-ds2", "bihar-2018-any-hour"), days_of(3, days=6)
+    came = {car.arrive // 24 for car in home.cars}
+    assert came
+    assert set(range(5)) - came, "a day without a car is needed"
+    planner = Planner(here, SimilarDays())
+    run = simulate(home, BATTERY, 3000, planner)
+    assert len(run.steps) == len(home.load)
+    assert (planner.failures, run.missed_car_wh, run.corrections) == (0, 0, 0)
+    assert all(0 <= level <= BATTERY.capacity_wh for level in run.stored)
+    assert any(step.battery_wh for step in run.steps)
+    plugged = {i for car in home.cars for i in range(car.arrive, car.leave)}
+    for i, step in enumerate(run.steps):
+        assert abs(step.battery_wh) <= BATTERY.power_w
+        assert 0 <= step.car_wh <= (CAR_W if i in plugged else 0)
+    check_no_look_ahead(lambda _: Planner(here, SimilarDays()), home)
 
 
 def test_a_planner_that_knows_the_future_is_caught() -> None:
