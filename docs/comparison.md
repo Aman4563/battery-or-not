@@ -1,0 +1,102 @@
+# The planner against the simple rules: setup
+
+This is written and committed **before any whole-year result exists**. It fixes the question, the
+homes, the tariffs, the opponent and the statistic, so that the result cannot be chosen after the
+numbers are seen. The run itself (`scripts/run_comparison.py`) and the seeds are committed with it,
+so anyone can reproduce the figures.
+
+The homes are **simulated**. The figures the run produces are for building and checking the
+planner only; they are **not** a claim about any real home, and they are kept out of this
+repository. What is public is the recipe below, not the output.
+
+## The question
+
+On a forecast that only repeats yesterday, does the planner cost **less than the best simple rule**
+over a whole settlement year? The planner is already proven never to be dearer than doing nothing
+under its own forecast (see `planner.md`); this asks whether its hour-by-hour solving beats the
+kind of fixed rule a battery can follow on its own.
+
+## What is fixed
+
+| Item | Value |
+|---|---|
+| Code | `main` at commit `87303de`; the planner's solve limit `NODES = 2000` and window of 36 hours |
+| Period | One settlement year, 1 April 2026 to 31 March 2027, in one-hour steps. The battery opens empty; units or energy left at the end count for nothing |
+| Homes | `simulated_home("0")` … `simulated_home("3")`, each seeded only by its name. Split by the SHA-256 of the name (`compare.split`): **tuning = {0, 3}**, **measured = {1, 2}** |
+| Home shape | `example_home`: 5 kW connected load, three phase, 3 kW of solar, billed by time of day where the tariff allows it |
+| Weather | Each tariff's own hourly series, from `batteryornot weather`, for the place in its data. Pinned by SHA-256 below |
+| Battery | 5 kWh usable, 2.5 kW, keeping 95% in each direction |
+| Wear | Rs 4 a kWh is the main case and is run **first**; Rs 1 a kWh is the second and is reported whatever it says |
+| Tariffs / arms | Kerala (net metering), Kerala (net billing), Bihar, Maharashtra — the four arms in `run_comparison.ARMS`. Each arm is run under **every reading** its solar rules allow (`bill.ways`); the reading index is that function's order |
+| Opponent | The cheapest of the eight rules in `rules.RULES`, batteries or not, each tuned and the winner picked **only on the two tuning homes** |
+| Planner | `SameAsYesterday` forecast, billed with the reading's own choices. None of its settings is tuned on any home |
+| Cost | Bills, plus battery wear, plus any energy a car missed priced at the simulator's fixed Rs 25 a kWh, on each measured home |
+
+### Weather series (SHA-256)
+
+    kerala.json       1b1c8bdacc0fc336a4f172501875fc7bb84e77d052f9584b965dfe6cd9b4cee7
+    bihar.json        e70bcf93c54e8bbd9f823270eb0bc763295117018bfffef06a7128461c23e24d
+    maharashtra.json  5e6014195372e11a5cb7645fa7baa4796b4986e72788c59aa3818f23cf42ad26
+
+## The rule set
+
+The eight rules of `rules.RULES`, each with its settings chosen on the tuning homes. At least two
+carry **no battery** (`do nothing`, `charge the car later`), so there is always a battery-free
+opponent; `compare` refuses to run without one. The rules are: do nothing; charge the car later;
+store spare sun; save the battery for the evening; export in the evening; fill from the grid when
+cheap; fill when cheap and export at peak; watch the month's units. The car time, the battery's
+serving hours and the other settings are each searched on the tuning homes alone.
+
+## The statistic and what counts as a win
+
+For each arm, each reading and each wear, the figure reported is the **paired difference**,
+planner cost minus best-rule cost, on **each** of the two measured homes, with the min–max spread
+across the two. The planner wins a reading if its average over the two measured homes is below the
+best rule's. The number of measured homes it wins in (0, 1 or 2) is reported beside it. An arm's
+answer holds only if it is the same under every reading of that arm; otherwise it depends on the
+reading. **If a simple rule wins, that is reported as it is.**
+
+## Limits of this comparison, stated up front
+
+- **Two measured homes.** This can show the planner is sound or broken, which is the registered
+  question. It **cannot** show how often the planner wins across households, so **no statistical
+  interval is given** and none should be read in.
+- **One weather series per tariff.** All homes of a tariff share one sun and temperature series, so
+  even many more homes would vary household load only, not weather.
+- The figures are simulated and stay local; they say nothing about real homes.
+
+## The split-equals-whole check
+
+The planner is deterministic (its solves are limited by branches, not by the clock), so a run
+carried out in parts across several lock sessions must give exactly the figures of a single run.
+`run_comparison.py --check-split` runs one arm's planner jobs all at once and then one at a time
+and requires every field to match.
+
+## Changes disclosed before the run
+
+All of these were made **before any whole-year number existed**, and the setup above is unchanged
+by them.
+
+- **Early look (2026-12-23).** One early try — a single month of April, two measured homes, an older
+  rule set, Bihar only — had the simple rules ahead of the planner in every block. It gave banked
+  units no value at the month's end and was stopped. Whole years were already ordered, so this
+  setup is not chosen to change that outcome. No rupee figure from it is carried here.
+- **Missed car energy priced (2026-12-23).** A car's missed energy is charged at Rs 25 a kWh, the
+  same for the rules and the planner. These homes have no power cuts, so the car is always charged
+  in time and this should move nothing.
+- **Margin and limits fix (2026-12-23).** With a perfect forecast the planner was paying more than
+  it had to in made-up Bihar homes: it keeps a small distance from the rates where the bill jumps,
+  but it wrongly applied that distance to a demand peak already passed, and gave up a limit when
+  rounding had used the distance. Both were fixed. Its solves were also changed to be limited by
+  branches, not seconds, so results no longer depend on machine load. Found by comparing the
+  planner with the lower bound, not with the rules.
+- **Review fixes (2026-12-24).** An independent review found more of the same kind, some making the
+  planner's own claim wrong: a month ending just under a limit was counted as over it; car energy
+  charged after a month end was free to the planner; a claim could be given when false. All were
+  fixed, and the design changed so that at every step the exact bill prices the new plan, the plan
+  so far and doing nothing to the end of the period, and the cheapest is carried out. Energy left in
+  the battery now counts for nothing, and a leftover solar unit counts only against a plan.
+
+## Results
+
+Kept local, outside this repository (the homes are simulated). Not published here.

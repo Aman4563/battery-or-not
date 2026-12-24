@@ -17,3 +17,7 @@ node_modules/
 web/dist/
 test-results/
 playwright-report/
+
+# Simulated comparison figures: never committed (recipe + seeds are, outputs are not)
+comparison-results*.ndjson
+/scratch/
