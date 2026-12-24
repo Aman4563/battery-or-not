@@ -19,7 +19,7 @@ import argparse
 import json
 import time
 from collections.abc import Iterator, Sequence
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -187,44 +187,52 @@ def run(out: Path, homes_count: int, workers: int, minutes: float, dry_run: bool
         comparison, measured = arm_setup(tariff_id, scheme, wear, homes)
         measured_by_id = {one.id: one for one in measured}
         started = time.monotonic()
+        queue = list(jobs)
+        at = 0
+        pending: dict[Future[PlannerResult], Job] = {}
         with ProcessPoolExecutor(workers) as pool:
-            pending = {}
-            for job in jobs:
-                if time.monotonic() >= deadline:
+            while True:
+                # Keep at most `workers` jobs in flight; launch no new one past the deadline.
+                while len(pending) < workers and at < len(queue) and time.monotonic() < deadline:
+                    job = queue[at]
+                    at += 1
+                    reading = comparison.readings[job.reading]
+                    one = measured_by_id[job.home]
+                    pending[pool.submit(run_planner, (tariff_id, reading, wear, one))] = job
+                    launched += 1
+                if not pending:
                     break
-                reading = comparison.readings[job.reading]
-                one = measured_by_id[job.home]
-                pending[pool.submit(run_planner, (tariff_id, reading, wear, one))] = (job, one)
-                launched += 1
-            for future in as_completed(pending):
-                job, one = pending[future]
-                reading = comparison.readings[job.reading]
-                result = future.result()
-                best = best_rule_cost(reading, tariff_id, wear, one)
-                write_record(
-                    out,
-                    {
-                        "key": job.key,
-                        "tariff": tariff_id,
-                        "scheme": scheme,
-                        "wear": wear,
-                        "reading": job.reading,
-                        "home": job.home,
-                        "best_rule": reading.best,
-                        "without_battery_rule": reading.without,
-                        "choices": str(reading.choices),
-                        "scheme_billed": reading.home.scheme,
-                        "planner_paise": result.cost,
-                        "best_rule_paise": best,
-                        "missed_car_wh": result.missed_car_wh,
-                        "unserved_wh": result.unserved_wh,
-                        "released": result.released,
-                        "failures": result.failures,
-                        "unfinished": result.unfinished,
-                    },
-                )
-                elapsed = time.monotonic() - started
-                print(f"  saved {job.key}  ({elapsed / 60:.1f} min into this arm)", flush=True)
+                finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    job = pending.pop(future)
+                    reading = comparison.readings[job.reading]
+                    one = measured_by_id[job.home]
+                    result = future.result()
+                    best = best_rule_cost(reading, tariff_id, wear, one)
+                    write_record(
+                        out,
+                        {
+                            "key": job.key,
+                            "tariff": tariff_id,
+                            "scheme": scheme,
+                            "wear": wear,
+                            "reading": job.reading,
+                            "home": job.home,
+                            "best_rule": reading.best,
+                            "without_battery_rule": reading.without,
+                            "choices": str(reading.choices),
+                            "scheme_billed": reading.home.scheme,
+                            "planner_paise": result.cost,
+                            "best_rule_paise": best,
+                            "missed_car_wh": result.missed_car_wh,
+                            "unserved_wh": result.unserved_wh,
+                            "released": result.released,
+                            "failures": result.failures,
+                            "unfinished": result.unfinished,
+                        },
+                    )
+                    elapsed = time.monotonic() - started
+                    print(f"  saved {job.key}  ({elapsed / 60:.1f} min into this arm)", flush=True)
     print(f"Launched {launched} jobs this hold.")
 
 
