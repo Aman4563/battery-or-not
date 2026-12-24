@@ -62,6 +62,7 @@ class Carried:
 
 @dataclass(frozen=True)
 class MonthCost:
+    month: date
     paid: Lin
     """The bill, after credit, and anything paid out on 31 March."""
     carried: Carried
@@ -414,7 +415,7 @@ def month_cost(
                 end = scheme.year_end.last.rate
         paid = paid - after.units * rupees(end) - after.credit
         after = Carried()
-    return MonthCost(paid, after, billed, (*slabs, *rows))
+    return MonthCost(month, paid, after, billed, (*slabs, *rows))
 
 
 def _export_pay(flows: Flows, tariff: Tariff, scheme: NetBilling) -> Lin:

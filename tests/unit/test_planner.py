@@ -247,3 +247,36 @@ def test_a_plan_stays_clear_of_the_next_whole_kw_of_demand() -> None:
 def test_two_parts_of_a_month_add_up_but_peaks_do_not() -> None:
     both = So((1.0, 2.0), (0.0, 1.0), 4.0, 3.0) + So((1.0, 1.0), (2.0, 0.0), 1.0, 2.0)
     assert both == So((2.0, 3.0), (2.0, 1.0), 5.0, 3.0)
+
+
+def test_a_peak_that_is_over_counts_as_it_was() -> None:
+    """An hour at 3.98 kW is billed as 4, however far the plan stays from limits that are still to
+    come. Without this the plan took the fourth kW as lost and let a fifth one be used.
+    """
+    home = Home("three_phase", 5000, on_time_of_day=True)
+    setting = Setting(home, load("bihar-ds2"), Battery(0, 0), WEAR)
+    parts = len(day_bounds(setting.tariff)) - 1
+    steps = (Ahead(datetime(2026, 6, 30, 23), 60, 0.5, 0.0),)
+
+    def cost(peak_kw: float) -> float:
+        seen = So((60.0,) * parts, (0.0,) * parts, 0.0, peak_kw)
+        return plan(Tiny(setting, steps, {date(2026, 6, 1): seen}, 0), 0.05)[1].cost
+
+    assert cost(3.98) == pytest.approx(cost(3.5))
+    assert cost(4.01) > cost(3.98) + 70
+
+
+@pytest.mark.parametrize(("load_kw", "sun", "made"), [(0.5, 2.0, 1.5), (0.5, 0.3, 0.3)])
+def test_in_a_cut_only_the_sun_that_is_used_is_made(
+    load_kw: float, sun: float, made: float
+) -> None:
+    """The battery here takes 1 kW at most, and it charges since there is a use for it later."""
+    home = Home("three_phase", 5000, 3000, "maharashtra-2019-net-metering", on_time_of_day=True)
+    setting = Setting(home, load("maharashtra-lt1b"), Battery(3000, 1000), WEAR)
+    parts = len(day_bounds(setting.tariff)) - 1
+    seen = So((60.0,) * parts, (0.0,) * parts, 0.0, 1.0)
+    first = datetime(2026, 6, 30, 17)
+    cut, evening = Ahead(first, 60, load_kw, sun, grid=False), first + timedelta(hours=1)
+    steps = (cut, Ahead(evening, 60, 2.0, 0.0))
+    built, found = plan(Tiny(setting, steps, {date(2026, 6, 1): seen}, 0), 0.0)
+    assert found[built.moves.made[0]] == pytest.approx(made)

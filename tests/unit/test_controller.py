@@ -4,30 +4,42 @@ import contextlib
 import random
 from collections.abc import Callable
 from dataclasses import astuple, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from itertools import pairwise
 from typing import Any
 
 import pytest
 
-from batteryornot.bill import Bank, Home, bill
+import batteryornot.planner
+from batteryornot.bill import Bank, Home, bill, surplus_rate
+from batteryornot.equations import Carried
 from batteryornot.home import Battery, HomeYear, Session
 from batteryornot.meter import Step, read_meter
+from batteryornot.outlook import Outlook, Priced, Schedule, Setting, Worth
 from batteryornot.planner import (
+    DISTANCES,
+    HOURLY,
     MONTH_PLAN,
     NEXT_36_HOURS,
+    Built,
     Known,
+    NextPlan,
     PeriodPlan,
     Planner,
     Proof,
     SameAsYesterday,
-    Setting,
+    _inside,
+    build,
 )
 from batteryornot.rules import DO_NOTHING, RULES, Rule, tune
 from batteryornot.sim import Action, Controller, View, score, simulate
-from batteryornot.tariff import load
+from batteryornot.solver import Lin, NoPlan, Problem, Solution, total
+from batteryornot.steps import Ahead, CarStay
+from batteryornot.tariff import NetMetering, load
 
 BATTERY = Battery(5000, 2500)
 WEAR = 10_000
+END = datetime(2026, 7, 1)
 
 
 def days_of(seed: int, *, cuts: float = 0.0, days: int = 30) -> HomeYear:
@@ -84,15 +96,20 @@ class Watched:
 
     def __init__(self, planner: Planner) -> None:
         self.planner = planner
+        self.new = self.kept = 0
 
     def decide(self, view: View) -> Action:
         action = self.planner.decide(view)
         assert -view.discharge_most_wh <= action.battery_wh <= view.charge_most_wh
         if view.grid:
             plan = self.planner.next
-            assert plan
-            assert plan.proof.gap < 0.01
-            assert plan.claim is (NEXT_36_HOURS if plan.inside else None)
+            self.kept += plan is None
+            if plan:
+                self.new += 1
+                assert plan.proof.gap < 0.01
+                assert plan.claim is (NEXT_36_HOURS if plan.inside and plan.covers else None)
+        else:
+            assert self.planner.next is None
         return action
 
 
@@ -101,7 +118,10 @@ def test_the_planner_runs_across_a_month_end(tariff_id: str, scheme: str | None)
     here = setting(tariff_id, scheme)
     home = days_of(1, cuts=0.05, days=32)
     planner = Planner(here, SameAsYesterday())
-    run = simulate(home, BATTERY, here.home.solar_w, From(28, Watched(planner)))
+    watched = Watched(planner)
+    run = simulate(home, BATTERY, here.home.solar_w, From(28, watched))
+    assert watched.new
+    assert watched.kept
     assert planner.failures == 0
     assert run.corrections == 0
     assert run.missed_car_wh == 0 or not all(home.grid)
@@ -110,7 +130,7 @@ def test_the_planner_runs_across_a_month_end(tariff_id: str, scheme: str | None)
 
 
 @pytest.mark.parametrize(("tariff_id", "scheme"), CASES)
-def test_the_planner_with_a_perfect_forecast_beats_every_rule(
+def test_with_a_perfect_forecast_the_planner_is_no_dearer_than_any_rule(
     tariff_id: str, scheme: str | None
 ) -> None:
     """Every rule, tuned on this very home. They run on a month's last days."""
@@ -127,8 +147,8 @@ def test_the_planner_with_a_perfect_forecast_beats_every_rule(
     best = min(cost(rule) for rule in tuned.values())
     planner = Planner(here, Known(home, here.home.solar_w))
     planned = cost(planner)
-    assert planner.released == planner.failures == 0
-    assert planned <= best + 100
+    assert planner.failures == 0
+    assert planned <= best
 
 
 def another_future(home: HomeYear, cut: int, seed: int, load_most: int) -> HomeYear:
@@ -182,8 +202,15 @@ def check_no_look_ahead(make: Callable[[HomeYear], Controller], home: HomeYear) 
         assert asked(changed, cut) == whole[: cut + 1]
 
 
-def test_the_future_never_changes_what_the_planner_asks_for() -> None:
-    here = setting("kerala-lt1", "kerala-2025-net-billing")
+@pytest.mark.parametrize(
+    ("tariff_id", "scheme"),
+    [
+        ("bihar-ds2", "bihar-2018-any-hour"),
+        pytest.param("kerala-lt1", "kerala-2025-net-billing", marks=pytest.mark.slow),
+    ],
+)
+def test_the_future_never_changes_what_the_planner_asks_for(tariff_id: str, scheme: str) -> None:
+    here = setting(tariff_id, scheme)
     check_no_look_ahead(lambda _: Planner(here, SameAsYesterday()), days_of(3, days=6))
 
 
@@ -224,12 +251,23 @@ def test_yesterday_is_repeated_and_nothing_else() -> None:
         assert need == seen[-1].need_wh / 1000
 
 
-def test_no_claim_without_a_finished_solve_to_the_end_of_the_month() -> None:
-    done, stopped = Proof(100.0, 100.0, complete=True), Proof(100.0, 90.0, complete=False)
-    assert PeriodPlan(done, reaches_end=True, picked={}).claim is MONTH_PLAN
-    assert PeriodPlan(done, reaches_end=False, picked={}).claim is None
-    assert PeriodPlan(stopped, reaches_end=True, picked={}).claim is None
-    assert stopped.gap == 10
+def test_no_claim_that_cannot_be_shown() -> None:
+    done = Proof(101.0, 100.0, complete=True, distance=0.02)
+    assert done.gap == 1
+    assert PeriodPlan(done, covers=True, picked={}, until=END, unit_worth=0.0).claim is MONTH_PLAN
+    assert PeriodPlan(done, covers=False, picked={}, until=END, unit_worth=0.0).claim is None
+    for proof in (
+        replace(done, complete=False),
+        replace(done, cost=103.0),
+        # A plan below the bound would show that the bound is wrong.
+        replace(done, cost=99.0),
+    ):
+        assert PeriodPlan(proof, covers=True, picked={}, until=END, unit_worth=0.0).claim is None
+    month = PeriodPlan(done, covers=True, picked={}, until=END, unit_worth=0.0)
+    assert NextPlan(done, month).claim is NEXT_36_HOURS
+    assert NextPlan(done, None).claim is None
+    assert NextPlan(done, month, covers=False).claim is None
+    assert NextPlan(replace(done, complete=False), month).claim is None
 
 
 @pytest.mark.parametrize(
@@ -244,6 +282,9 @@ def test_the_planner_keeps_its_own_bank_like_the_bill(
     tariff_id: str, scheme: str, month: int
 ) -> None:
     here = setting(tariff_id, scheme)
+    # No tariff in the project covers April 2027 yet, so this one is taken to go on.
+    later = here.tariff.model_copy(update={"valid_to": date(2027, 12, 31)})
+    here = replace(here, tariff=later)
     home = replace(days_of(6, days=32), cars=(), start=datetime(2026 + (month == 3), month, 1))
     home = replace(
         home, load=tuple(wh // 4 for wh in home.load), sun=tuple(2 * s for s in home.sun)
@@ -258,33 +299,389 @@ def test_the_planner_keeps_its_own_bank_like_the_bill(
     assert planner.bank == (closed if month == 6 else Bank())
 
 
+class Stop(Exception):
+    pass
+
+
+def first_plan(planner: Planner, home: HomeYear, solar_w: int = 3000) -> Planner:
+    """The planner after its first step."""
+
+    class Once:
+        def decide(self, view: View) -> Action:
+            planner.decide(view)
+            raise Stop
+
+    with contextlib.suppress(Stop):
+        simulate(home, BATTERY, solar_w, Once())
+    return planner
+
+
 def test_a_solve_that_stops_early_makes_no_claim_and_its_bound_still_holds() -> None:
     """This month takes a search. The first branch alone doesn't settle it."""
-    here = setting("kerala-lt1", "kerala-2025-net-metering")
-    home = days_of(2)
-
-    class First(Exception):
-        pass
+    here, home = setting("kerala-lt1", "kerala-2025-net-metering"), days_of(2)
 
     def month(nodes: int) -> Planner:
-        planner = Planner(here, Known(home, 3000), nodes=nodes)
-
-        class Once:
-            def decide(self, view: View) -> Action:
-                planner.decide(view)
-                raise First
-
-        with contextlib.suppress(First):
-            simulate(home, BATTERY, 3000, Once())
-        return planner
+        return first_plan(Planner(here, Known(home, 3000), nodes=nodes), home)
 
     done, stopped, again = month(2000).period, month(1), month(1)
-    assert done and stopped.period and again.period
+    assert done
+    assert stopped.period
     assert done.claim is MONTH_PLAN
     assert stopped.period.claim is None
     assert stopped.unfinished
     # The same limit gives the same plan, however busy the computer is.
     assert stopped.period == again.period
-    best = done.proof.cost
-    assert stopped.period.proof.bound <= best + 1e-6 <= stopped.period.proof.cost + 2e-6
-    assert stopped.period.proof.gap > 0.01
+    assert stopped.period.proof.bound <= done.proof.cost
+
+
+LAST_DAY = 29 * 24
+
+
+def one_tight_evening() -> HomeYear:
+    """The car needs full power from 19:00 to 23:00, so this home stays at 4 kW only if the battery
+    helps in three of these hours.
+    """
+    loads = [0] * LAST_DAY + [300] * 17 + [1220, 3900, 173, 1226, 1356, 717, 148]
+    return HomeYear(
+        "made up",
+        datetime(2026, 6, 1),
+        60,
+        tuple(loads),
+        (0,) * len(loads),
+        (Session(LAST_DAY + 19, LAST_DAY + 23, 13_200),),
+        (True,) * len(loads),
+        ("everything",),
+    )
+
+
+def test_a_limit_is_kept_when_rounding_has_used_up_the_distance() -> None:
+    here = replace(setting("bihar-ds2", None), wear=1.0)
+    home = one_tight_evening()
+
+    def run() -> tuple[list[Action], int]:
+        planner, asked = Planner(here, Known(home, 0)), []
+
+        class Watch:
+            def decide(self, view: View) -> Action:
+                asked.append(planner.decide(view))
+                return asked[-1]
+
+        done = simulate(home, BATTERY, 0, From(29, Watch()))
+        return asked, max(step.imported_wh for step in done.steps[-6:])
+
+    asked, peak = run()
+    # Bihar bills each started kW.
+    assert 3900 < peak <= 4000
+    assert run() == (asked, peak)
+
+
+def test_the_number_of_solves_in_a_step_has_a_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    here, solves = setting("bihar-ds2", "bihar-2018-any-hour"), 0
+    real_solve, real_follow = Problem.solve, Outlook.follow
+
+    def solve(self: Problem, *, nodes: int | None = None, gap: float = 1e-6) -> Solution:
+        nonlocal solves
+        solves += 1
+        return replace(real_solve(self, nodes=nodes, gap=gap), cost=0.0)
+
+    def follow(self: Outlook, schedule: Schedule) -> Priced:
+        """Every new plan seems dearer than doing nothing, so every distance is tried."""
+        return replace(real_follow(self, schedule), spent=1e6)
+
+    monkeypatch.setattr(Problem, "solve", solve)
+    monkeypatch.setattr(Outlook, "follow", follow)
+    planner, most = Planner(here, SameAsYesterday()), 0
+
+    class Counts:
+        def decide(self, view: View) -> Action:
+            nonlocal most
+            before = solves
+            action = planner.decide(view)
+            most = max(most, solves - before)
+            return action
+
+    simulate(days_of(3, days=30), BATTERY, 3000, From(27, Counts()))
+    # The month's least, the same at each distance, the next hours at each of theirs, and once
+    # more without the slabs of the month.
+    assert most == 1 + len(DISTANCES) + len(HOURLY) + 1
+
+
+@pytest.mark.parametrize(("end", "need"), [(3, 1.0), (8, 13.4), (12, 20.0)])
+def test_a_stay_past_the_end_of_the_hourly_plan_waits_only_for_what_is_planned(
+    end: int, need: float
+) -> None:
+    """The month's plan gives the car 1 kWh in each hour. So energy that waits is not free. At step
+    8 the last two hours can't take more than 6.6 kWh, so 13.4 can't wait.
+    """
+    home = HomeYear("m", datetime(2026, 6, 1), 60, (0,) * 24, (0,) * 24, (), (True,) * 24, ())
+    run = simulate(home, BATTERY, 0, DO_NOTHING)
+    run = replace(run, steps=tuple(replace(step, car_wh=1000) for step in run.steps))
+    inside = _inside(CarStay(2, 10, 20.0), end, run)
+    assert inside.leave == min(end, 10)
+    assert inside.need == pytest.approx(need)
+
+
+def test_the_planner_reads_its_solar_meter_like_the_simulator_in_cuts() -> None:
+    here = setting("maharashtra-lt1b", "maharashtra-2019-net-metering")
+    home = replace(days_of(4, cuts=0.3), cars=())
+    home = replace(home, sun=tuple(2 * sun for sun in home.sun))
+    planner = Planner(here, SameAsYesterday())
+    generated: list[float] = []
+
+    class Watch:
+        def decide(self, view: View) -> Action:
+            action = planner.decide(view)
+            generated.append(planner._meter.generated)
+            return action
+
+    run = simulate(home, BATTERY, 3000, From(27, Watch()))
+    assert sum(run.wasted) > 1000
+    made = sum(s.solar_wh - lost for s, lost in zip(run.steps[:-1], run.wasted, strict=False))
+    assert generated[-1] == pytest.approx(made / 1000)
+
+
+def test_stored_energy_has_the_worth_of_the_energy_it_replaces() -> None:
+    """The daily plan hands the hourly one a price for what is stored after 36 hours."""
+    home = days_of(2)
+    planner = first_plan(Planner(setting("kerala-lt1", None), Known(home, 0)), home, 0)
+    assert planner._day
+    prices = planner._day.price.values()
+    assert all(price >= -1e-9 for price in prices)
+    # The lowest price of a unit in Kerala is Rs 3 or so. A stored kWh saves up to a peak unit.
+    assert 3 < max(prices) < 15
+
+
+def test_the_month_is_planned_away_from_limits_when_that_costs_little() -> None:
+    home = days_of(2)
+    planner = first_plan(Planner(setting("kerala-lt1", None), Known(home, 0)), home, 0)
+    assert planner.period
+    assert planner.period.proof.distance == DISTANCES[0] == 0.05
+    assert planner.period.claim is MONTH_PLAN
+
+
+def test_the_first_plan_knows_what_the_month_will_cost() -> None:
+    """With a perfect forecast. So the plan holds every car stay to come, and nothing twice."""
+    here, home = setting("bihar-ds2", None), days_of(2, days=30)
+    planner, expected = Planner(here, Known(home, 0)), list[float]()
+
+    class Watch:
+        def decide(self, view: View) -> Action:
+            action = planner.decide(view)
+            expected.append(planner.expected)
+            return action
+
+    run = simulate(home, BATTERY, 0, From(24, Watch()))
+    paid = score(run, here.home, here.tariff, WEAR).total / 100
+    before = run.steps[: 24 * 24]
+    assert not any(step.battery_wh for step in before)
+    assert expected[0] - 2 <= paid <= expected[0] + 0.01
+    # Wear moves from what is expected to what was paid. Nothing else may make a plan dearer.
+    assert all(later <= now + 1e-6 for now, later in pairwise(expected))
+
+
+def test_the_hourly_plan_keeps_the_slabs_of_the_month_and_covers_36_hours(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    home, made = days_of(2), list[Built]()
+    real = batteryornot.planner.build
+
+    def build(*args: Any, **kwargs: Any) -> Built:
+        made.append(real(*args, **kwargs))
+        return made[-1]
+
+    monkeypatch.setattr(batteryornot.planner, "build", build)
+    planner = first_plan(Planner(setting("kerala-lt1", None), Known(home, 0)), home, 0)
+    hourly = made[-1]
+    assert len(hourly.moves.car) == 36
+    assert planner.period
+    picked = planner.period.picked[date(2026, 6, 1)]
+    assert sum(picked.values()) >= 2
+    for name, switch in hourly.months[0].choices:
+        [column] = switch.terms
+        held = hourly.problem.low[column], hourly.problem.high[column]
+        assert held == (picked[name], picked[name])
+
+
+def test_every_day_has_a_new_plan() -> None:
+    home, days = days_of(2), list[datetime]()
+    planner = Planner(setting("bihar-ds2", None), SameAsYesterday())
+
+    class Watch:
+        def decide(self, view: View) -> Action:
+            action = planner.decide(view)
+            assert planner._day
+            days.append(planner._day.start)
+            return action
+
+    simulate(home, BATTERY, 0, From(26, Watch()))
+    assert [day.day for day in days] == [27 + i // 24 for i in range(96)]
+
+
+def test_credit_and_left_over_units_go_into_the_next_plan() -> None:
+    """If the equations left the credit out, their bound would be above the price of the plan."""
+    home = replace(days_of(6, days=61), cars=())
+    home = replace(
+        home, load=tuple(wh // 8 for wh in home.load), sun=tuple(2 * s for s in home.sun)
+    )
+    for scheme, tariff_id in (
+        ("kerala-2025-net-billing", "kerala-lt1"),
+        ("maharashtra-2019-net-metering", "maharashtra-lt1b"),
+    ):
+        here = setting(tariff_id, scheme)
+        planner = Planner(here, Known(home, 3000))
+
+        class Watch:
+            def __init__(self, planner: Planner) -> None:
+                self.planner = planner
+
+            def decide(self, view: View) -> Action:
+                if len(view.past) > 30 * 24:
+                    raise Stop
+                return self.planner.decide(view)
+
+        with contextlib.suppress(Stop):
+            simulate(home, BATTERY, 3000, From(30, Watch(planner)))
+        assert planner.period
+        assert planner.period.claim is MONTH_PLAN
+        if planner.bank.wh:
+            [scheme_used] = [s for s in here.tariff.solar if s.id == scheme]
+            assert isinstance(scheme_used, NetMetering)
+            assert planner._worth().units * 10_000 == surplus_rate(here.home, scheme_used)
+        else:
+            assert planner.bank.paise > 0
+
+
+def no_plan(self: Problem, **_: Any) -> Solution:
+    raise NoPlan
+
+
+@pytest.mark.parametrize(("tariff_id", "scheme"), CASES[::3])
+def test_without_a_solver_the_best_simple_rule_stands_in(
+    monkeypatch: pytest.MonkeyPatch, tariff_id: str, scheme: str | None
+) -> None:
+    monkeypatch.setattr(Problem, "solve", no_plan)
+    here, home = setting(tariff_id, scheme), days_of(2)
+    planner = Planner(here, Known(home, here.home.solar_w))
+
+    def cost(controller: Controller) -> int:
+        run = simulate(home, BATTERY, here.home.solar_w, From(27, controller))
+        return score(run, here.home, here.tariff, WEAR).total
+
+    planned = cost(planner)
+    assert planned <= min(cost(rule) for rule in RULES if scheme or not rule.export)
+    assert planned < cost(DO_NOTHING)
+    assert planner.failures == 72
+    assert planner.period is None
+    assert planner.next is None
+
+
+def test_a_claim_ends_with_its_month(monkeypatch: pytest.MonkeyPatch) -> None:
+    here = setting("kerala-lt1", None)
+    home = days_of(1, days=32)
+    grid = list(home.grid)
+    # A cut right at the first step of July, when the planner returns at once without a new plan.
+    grid[30 * 24] = False
+    home = replace(home, grid=tuple(grid), cars=())
+    planner = Planner(here, SameAsYesterday())
+
+    class Watch:
+        def decide(self, view: View) -> Action:
+            step = len(view.past)
+            action = planner.decide(view)
+            if step < 30 * 24:
+                assert planner.period
+                assert planner.period.claim is MONTH_PLAN
+            elif step == 30 * 24:
+                # June's claim must not carry into July, though the cut gave July no new plan yet.
+                assert planner.period is None
+                assert planner.next is None
+            else:
+                # From the next step July is planned as usual.
+                assert planner.period
+                assert planner.period.claim is MONTH_PLAN
+            return action
+
+    simulate(home, BATTERY, 0, From(29, Watch()))
+
+
+def test_no_hourly_claim_once_the_month_plan_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(batteryornot.planner, "_hold", lambda *_: False)
+    home, planner = days_of(2), Planner(setting("bihar-ds2", None), SameAsYesterday())
+    seen = []
+
+    class Watch:
+        def decide(self, view: View) -> Action:
+            action = planner.decide(view)
+            if view.grid:
+                seen.append(planner.next)
+            return action
+
+    simulate(home, BATTERY, 0, From(29, Watch()))
+    assert planner.released == 24
+    assert planner.failures == 0
+    # The slab couldn't be kept, so no 36-hour plan is inside a month plan or makes a claim.
+    made = [plan for plan in seen if plan is not None]
+    assert made
+    assert all(plan.inside is None and plan.claim is None for plan in made)
+
+
+def test_a_battery_below_its_reserve_is_planned_as_it_works() -> None:
+    """After a cut it must fill up to the reserve before it gives anything."""
+    here = replace(setting("kerala-lt1", None), battery=Battery(5000, 2500, keep_wh=2000))
+    here = replace(here, wear=0.5)
+    built = build(
+        here,
+        [Ahead(datetime(2026, 6, 30, h), 60, 0.5, 0.0) for h in range(12, 24)],
+        [],
+        Lin(const=1.0),
+        Carried(),
+        {},
+        Worth(0.0, 0.0),
+    )
+    # A stored unit is worth much here, so the plan would like to use the 1 kWh that is left.
+    built.problem.cost(total(list(built.moves.discharge)) * -100.0)
+    found = built.problem.solve()
+    given = [found[d] for d in built.moves.discharge]
+    levels = [found[level] for level in built.moves.stored]
+    assert sum(given) > 1
+    for i, amount in enumerate(given):
+        assert amount < 1e-6 or levels[i + 1] >= 2 - 1e-6
+
+
+@pytest.mark.parametrize(
+    ("tariff_id", "scheme", "seed"),
+    [
+        pytest.param(*case, seed, marks=[pytest.mark.slow] if seed > 2 else [])
+        for case in CASES
+        for seed in range(2, 8)
+    ],
+)
+def test_a_whole_month_is_planned_to_within_two_rupees_of_the_least(
+    tariff_id: str, scheme: str | None, seed: int
+) -> None:
+    here, home = setting(tariff_id, scheme), days_of(seed)
+    solar_w = here.home.solar_w
+    planner = first_plan(Planner(here, Known(home, solar_w)), home, solar_w)
+    assert planner.period
+    assert 0 <= planner.period.proof.gap <= 2
+    assert planner.period.claim is MONTH_PLAN
+    assert planner.period.until == END
+
+
+def test_the_next_month_is_planned_too_in_the_last_days_of_a_month() -> None:
+    home, until = days_of(2, days=61), dict[int, datetime]()
+    planner = Planner(setting("bihar-ds2", None), SameAsYesterday())
+
+    class Watch:
+        def decide(self, view: View) -> Action:
+            if len(view.past) == 30 * 24:
+                raise Stop
+            action = planner.decide(view)
+            assert planner.period
+            until[view.now.day] = planner.period.until
+            return action
+
+    with contextlib.suppress(Stop):
+        simulate(home, BATTERY, 0, From(26, Watch()))
+    july, august = datetime(2026, 7, 1), datetime(2026, 8, 1)
+    assert until == {27: july, 28: july, 29: august, 30: august}

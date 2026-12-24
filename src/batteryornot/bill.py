@@ -616,13 +616,14 @@ def year(
     home: Home,
     tariffs: Tariff | Iterable[Tariff],
     choices: Choices | None = None,
+    bank: Bank | None = None,
 ) -> YearBill:
     """Consecutive months in order. The bank is settled after each March.
 
     Give one tariff for each period if the months cross a change of tariff.
     """
     known = (tariffs,) if isinstance(tariffs, Tariff) else tuple(tariffs)
-    bank, bills, settlements = Bank(), list[Bill](), list[Line]()
+    bank, bills, settlements = bank or Bank(), list[Bill](), list[Line]()
     for readings in months:
         if bills:
             after = bills[-1].month

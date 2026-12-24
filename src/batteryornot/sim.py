@@ -124,14 +124,17 @@ class Run:
     def discharged_wh(self) -> int:
         return sum(-min(step.battery_wh, 0) for step in self.steps)
 
-    def months(self, tariff: Tariff) -> list[Readings]:
-        """Readings by month. Each step is netted as a whole, so long steps hide some traffic."""
+    def meter(self) -> list[Step]:
+        """What the meters saw. Each step is netted as a whole, so long steps hide some traffic."""
         minutes = self.home.minutes
-        meter = [
+        return [
             Step(s.start, minutes, s.imported_wh, s.exported_wh, s.solar_wh - lost)
             for s, lost in zip(self.steps, self.wasted, strict=True)
         ]
-        by_month = groupby(meter, key=lambda s: (s.start.year, s.start.month))
+
+    def months(self, tariff: Tariff) -> list[Readings]:
+        """Readings by month."""
+        by_month = groupby(self.meter(), key=lambda s: (s.start.year, s.start.month))
         return [read_meter(group, tariff) for _, group in by_month]
 
 
@@ -156,15 +159,27 @@ def clamp(value: int, low: int, high: int) -> int:
     return max(low, min(value, high))
 
 
-def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Controller) -> Run:
-    """The battery starts empty, and energy left in it at the end earns nothing."""
+def simulate(
+    home: HomeYear,
+    battery: Battery,
+    solar_w: int,
+    controller: Controller,
+    *,
+    stored: int = 0,
+    taken: int = 0,
+    sent: int = 0,
+) -> Run:
+    """The battery starts empty, and energy left in it at the end earns nothing.
+
+    A controller that tries out what is ahead can start later: with energy `stored`, and with what
+    the grid had `taken` and `sent` in the month before then.
+    """
     minutes = home.minutes
     car_most = CAR_W * minutes // 60
     past: list[Past] = []
     shown: list[Past] = []
     history = History(shown)
-    taken = sent = 0
-    stored = [0]
+    levels = [stored]
     unserved, wasted = [], []
     corrections = missed = need = 0
     waiting = list(reversed(home.cars))
@@ -181,7 +196,7 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
         if now.day == 1 and now.hour == now.minute == 0:
             taken = sent = 0
         solar = sun * solar_w // 1000
-        have = stored[-1]
+        have = levels[-1]
         car = None
         most = must = 0
         if session:
@@ -229,14 +244,14 @@ def simulate(home: HomeYear, battery: Battery, solar_w: int, controller: Control
         corrections += Action(moved, charged) != asked and (grid or asked != Action())
         need -= charged
         taken, sent = taken + imported, sent + exported
-        stored.append(after(battery, have, moved))
+        levels.append(after(battery, have, moved))
         step = Past(now, load, solar, charged, moved, imported, exported, grid)
         past.append(step)
         shown.append(replace(step))
     if session:
         missed += need
     return Run(
-        home, tuple(past), tuple(stored), tuple(unserved), tuple(wasted), corrections, missed
+        home, tuple(past), tuple(levels), tuple(unserved), tuple(wasted), corrections, missed
     )
 
 

@@ -13,7 +13,8 @@ from datetime import date
 from batteryornot.cli import CACHE
 from batteryornot.compare import Reading, caveats, compare, example_home, split
 from batteryornot.home import NO_BATTERY, Battery, HomeYear, simulated_home, sun_year
-from batteryornot.planner import Planner, SameAsYesterday, Setting
+from batteryornot.outlook import Setting
+from batteryornot.planner import Planner, SameAsYesterday
 from batteryornot.rules import Rule
 from batteryornot.sim import Run, score, simulate
 from batteryornot.solar import read_power
