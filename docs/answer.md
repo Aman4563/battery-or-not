@@ -44,7 +44,8 @@ The size is the one that was run, and every sentence names it. Another size can 
 
 **Your own offer** can take the place of the range: a price in rupees, a size in kWh and a warranty in
 years. The sentence then speaks of that offer over its warranty. Cycles and interest keep their ranges.
-Where it does not pay, the sentence says how long it would have to last, counting the most cycles.
+Where it does not pay, the sentence says how long it would have to last, counting the most cycles, or that
+those charges would be used up first.
 An offer outside Rs 2,000 to Rs 2,00,000 per kWh, or with a warranty above 25 years, is refused. A "no"
 about your own offer holds for its warranty only.
 
@@ -69,10 +70,14 @@ rules are in dispute and only one set of them could be run, as for net billing i
 a margin of 2, and so does a missing item, but one:
 
 - **The fuel surcharge** needs 1.25. It is missing in all three states, because it changes from month to
-  month. It is charged on each unit bought, and 1.25 covers a surcharge of up to a quarter of what a
-  unit saves. Where the saving is the whole price of a unit, that is a quarter of the rate. Where it is
-  the gap between a buying and a selling price, as under net billing, a smaller surcharge passes it. Where
-  a battery only moves buying from one hour to another, a flat surcharge adds nothing to the saving.
+  month. It was tried on made-up days of meter readings, with a year of bills:
+  - Without solar, and where units cancel one for one, a surcharge does not help a battery, or helps too
+    little to turn an answer. It makes what the battery loses dearer.
+  - With Kerala's 2025 net metering it made a saving at most 1.06 times as large, at Rs 0.19 a unit. In
+    Bihar, if left-over units cancel off-peak use alone, at most 1.12 times, at Rs 1.00 a unit.
+  - Kerala's net billing is the narrow case, because its buying and selling prices can be close. There
+    1.25 holds for a surcharge of up to Rs 0.38 a unit, at the range's lowest price for each charge. A
+    larger surcharge, or an offer that is cheaper for each charge, would need a wider margin.
 
 An item counts only for the homes that its text is about. The sentence names the items that could turn
 the answer. The others belong in the list beside it.
@@ -82,8 +87,8 @@ and the way the solar rules are read. These are checked at each whole year of th
 
 Where the price decides, the sentence gives turning points at the shortest and the longest lifetime: the
 price below which a battery can pay. They are for the most cycles, the least interest and the reading
-kindest to a battery, so "only below" holds for all the others. Where readings differ, the other one's
-points follow. Where a turning point is above the highest price looked at, the sentence says that the
+kindest to a battery, so "only below" holds for all the others. Where readings differ, the points for
+the one that helps a battery least follow. Where a turning point is above the highest price looked at, the sentence says that the
 battery can pay at every price looked at.
 
 The sentence also names what charging the car at another time saves with no battery, from Rs 500 a year.

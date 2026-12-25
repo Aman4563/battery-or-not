@@ -58,7 +58,7 @@ Rs 21.23 more if the dearest hours are cancelled first, and Rs 86.30 more if the
 |---|---|
 | Bihar's subsidy is not counted, because its 2026-27 terms were not found. If it is still paid, a saved unit is worth less | Yes |
 | Bihar's duty is not counted. With it, a saved unit is worth more | No |
-| Fuel surcharges are not counted. They are usually an extra cost on each unit | Usually no |
+| Fuel surcharges are not counted. A battery loses some of what it stores, so a home buys or uses up a little more with one, and would pay the surcharge on that | Yes, a little, without solar and where units cancel one for one. No under Kerala's 2025 rules, and in Bihar if left-over units cancel off-peak use alone |
 | Rebates for paying early or online are not counted | Slightly yes |
 | Bihar's unused units lapse on 31 March, as the rule says. A draft would pay for them | Yes, if the draft passes |
 | Energy lost in a battery counts as use, for Kerala's fixed charge | No |

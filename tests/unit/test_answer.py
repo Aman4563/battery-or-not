@@ -2,6 +2,7 @@
 
 import random
 import re
+import time
 from dataclasses import replace
 from fractions import Fraction
 from typing import Any
@@ -258,14 +259,14 @@ def test_readings_that_differ_say_which_one_the_prices_are_for() -> None:
     assert found.sentence == (
         "It depends. A 5 kWh battery pays only below Rs 24,000 per kWh of its size if it lasts 10 "
         "years, and can pay at every price we looked at if it lasts 15. It also depends on how the "
-        "solar rules are read. The prices above are for the reading that helps a battery more. "
-        "Under the other, it pays at none of those prices." + CAVEAT
+        "solar rules are read. The prices above are for the reading that helps a battery most. "
+        "Under the one that helps it least, it pays at none of those prices." + CAVEAT
     )
     found = ask(results(16_000, "a"), results(0, "b"))
     assert found.sentence.startswith(
         "It depends on how the solar rules are read. A 5 kWh battery can pay here at every price "
-        "and lifetime we looked at, but not in every case. Under the other reading, it pays at "
-        "none of those prices."
+        "and lifetime we looked at, but not in every case. Under the reading that helps a battery "
+        "least, it pays at none of those prices."
     )
 
 
@@ -578,3 +579,103 @@ def test_no_point_inside_the_range_contradicts_the_answer(seed: int) -> None:
                 )
         assert "kWh battery" in found.sentence
         assert not re.search(r"\bbest\b", found.sentence)
+
+
+HALF = 5120 * 365 // 2
+ONE_A_DAY = 5120 * 365
+OWN = REAL.offer(66_672, "5.12", 5)
+USED_UP = (
+    "Its 6,000 charges, the most that sellers claim, would be used up before it paid for itself."
+)
+
+
+def own(saves: int, given: int, span: Range = OWN) -> Answer:
+    return ask(results(saves, discharged_wh=given), span=span, capacity=5120)
+
+
+def test_an_offer_whose_charges_run_out_says_so_and_not_that_years_do() -> None:
+    """One full charge a day ends 6,000 charges after 16 years, and Rs 4,000 a year needs 17."""
+    assert own(4000, ONE_A_DAY).sentence.endswith("doesn't pay for itself here. " + USED_UP)
+    # Rs 7,401 pays without interest after 10 years, and with the loan only after 19.
+    assert own(7401, ONE_A_DAY).sentence.endswith(
+        " without interest; with a loan at 8.65% its 6,000 charges, the most that sellers claim, "
+        "would be used up first."
+    )
+    # Too little however many charges it had.
+    assert own(1000, ONE_A_DAY).sentence.endswith("It would not pay even if it lasted 25 years.")
+
+
+def test_the_most_charges_are_counted_for_how_long_it_would_have_to_last() -> None:
+    """Rs 7,000 a year pays after 10 years, which 2,400 charges would not reach."""
+    assert "It would have to last 10 years without interest" in own(7000, ONE_A_DAY).sentence
+
+
+def test_charges_that_a_visitor_gives_are_named_as_its_own() -> None:
+    said = own(4000, ONE_A_DAY, REAL.offer(66_672, "5.12", 5, cycles=4000)).sentence
+    assert said.endswith("Its 4,000 charges would be used up before it paid for itself.")
+
+
+@pytest.mark.parametrize("savings", [(14_000, 13_000, 2000), (14_000, 2000, 1900)])
+def test_more_than_two_readings_are_not_called_the_other(savings: tuple[int, ...]) -> None:
+    readings = [results(s, str(n), discharged_wh=HALF) for n, s in enumerate(savings)]
+    said = ask(*readings, span=REAL, capacity=5120).sentence
+    assert "for the reading that helps a battery most. Under the one that helps it least, " in said
+    assert "the other" not in said
+
+
+def test_an_own_offer_names_a_reading_that_decides_between_two_rates() -> None:
+    """Only between 4.8% and 5.8% interest does one reading pay and the other not."""
+    span = REAL.offer(75_000, "5.12", 8)
+    readings = [results(s, str(s), discharged_wh=HALF) for s in (12_000, 11_500)]
+    found = ask(*readings, span=span, capacity=5120)
+    assert found.depends_on == ("interest", "reading")
+
+
+def test_a_run_that_costs_more_and_gives_more_changes_nothing() -> None:
+    good = BatteryRun(BASE - 1_200_000, 1_000_000)
+    worse = tuple(BatteryRun(good.cost + n, good.discharged_wh + n) for n in range(1, 40))
+    without = {"do nothing": BASE, "charge the car later": BASE}
+    alone = ask(Results("a", without, (good,)), span=REAL)
+    assert ask(Results("a", without, (*worse, good, good)), span=REAL) == alone
+
+
+def test_many_readings_and_runs_are_answered_quickly() -> None:
+    rng = random.Random(1)
+    readings = [
+        Results(
+            str(n),
+            {"do nothing": 9_000_000, "charge the car later": 9_000_000},
+            tuple(
+                BatteryRun(
+                    9_000_000 - rng.randrange(400_000, 1_500_000),
+                    int(ONE_A_DAY * rng.uniform(0.3, 1.5)),
+                )
+                for _ in range(10)
+            ),
+        )
+        for n in range(6)
+    ]
+    start = time.process_time()
+    ask(*readings, span=REAL, capacity=5120)
+    # Under a second on one core. The limit here leaves room for a slow or busy machine.
+    assert time.process_time() - start < 4
+
+
+@pytest.mark.parametrize("kwh", ["5,12", "five", "", "5.123456"])
+def test_a_size_that_is_no_number_is_refused_as_a_size(kwh: str) -> None:
+    with pytest.raises(ValueError, match="size of an offer"):
+        SPAN.offer(100_000, kwh, 5)
+
+
+@pytest.mark.parametrize("years", [5.5, "5"])
+def test_a_life_that_is_not_whole_years_is_refused(years: Any) -> None:
+    with pytest.raises(ValueError, match="whole years"):
+        SPAN.offer(100_000, "5", years)
+
+
+def test_a_yes_for_an_own_offer_keeps_its_words_about_the_interest() -> None:
+    span = replace(SPAN, interest=(0, 865)).offer(125_000, "5", 8)
+    assert ask(results(30_000), span=span).sentence == (
+        "Yes. Over the 8 years of its warranty, this 5 kWh offer can pay for itself here, also "
+        "with a loan at up to 8.65%." + TAKEN
+    )

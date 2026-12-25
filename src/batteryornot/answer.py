@@ -7,6 +7,7 @@ kindest to the battery counts. So, for the range of prices and lives that seller
 means: not even in its kindest case.
 """
 
+import functools
 import itertools
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -65,14 +66,17 @@ class Range:
         """One battery offered at a price, with its size and warranty, in place of the range."""
         if not isinstance(rupees, int):
             raise ValueError("The price of an offer is in whole rupees.")
-        watt_hours = parse_rate(kwh) // 10
+        try:
+            watt_hours = parse_rate(kwh) // 10
+        except ValueError:
+            watt_hours = 0
         if watt_hours <= 0:
-            raise ValueError("The size of an offer is in kWh and above zero.")
+            raise ValueError('The size of an offer is in kWh above zero, written like "5.12".')
         low, high = OFFER_PRICES
         if not low * watt_hours <= rupees * 1000 <= high * watt_hours:
             raise ValueError("No home battery costs outside Rs 2,000 to Rs 2,00,000 for each kWh.")
-        if not 1 <= years <= OFFER_YEARS:
-            raise ValueError(f"A warranty is taken from 1 to {OFFER_YEARS} years.")
+        if not isinstance(years, int) or not 1 <= years <= OFFER_YEARS:
+            raise ValueError(f"A warranty is taken in whole years, from 1 to {OFFER_YEARS} years.")
         price = rounded(rupees * 100 * 1000, watt_hours)
         found = replace(
             self,
@@ -183,6 +187,8 @@ def answer(
     _check(results, capacity_wh)
     if span.capacity_wh not in (None, capacity_wh):
         raise ValueError("the offer is for another size than the one that was run")
+
+    results = [replace(one, battery=_unbeaten(one.battery)) for one in results]
 
     def ratio(one: Results, point: tuple[int, int, int, int]) -> Fraction:
         """Saving divided by cost, for the run where that is largest. It pays if this is over 1."""
@@ -304,6 +310,17 @@ def _check(results: Sequence[Results], capacity_wh: int) -> None:
             raise ValueError("no run with a battery")
 
 
+def _unbeaten(runs: Sequence[BatteryRun]) -> tuple[BatteryRun, ...]:
+    """The runs that can matter. One that costs no less than another and gives out no less saves no
+    more and wears the battery no less, so it is never the kindest.
+    """
+    kept: list[BatteryRun] = []
+    for run in sorted(runs, key=lambda run: (run.cost, run.discharged_wh)):
+        if not kept or run.discharged_wh < kept[-1].discharged_wh:
+            kept.append(run)
+    return tuple(kept)
+
+
 def _price(one: Results, capacity_wh: int, years: int, cycles: int, rate: int) -> Fraction:
     """The price for each kWh, in paise, at which the kindest run breaks even."""
     without = min(one.without.values())
@@ -335,43 +352,80 @@ def _deciders(results: Sequence[Results], span: Range, capacity_wh: int) -> tupl
     least, top = span.interest
     rates = sorted({least + (top - least) * step // 4 for step in range(5)})
 
-    def cut(one: Results, year: int, cycle: int, rate: int) -> int:
+    @functools.cache
+    def cut_of(n: int, year: int, cycle: int, rate: int) -> int:
+        one = results[n]
         value = _price(one, capacity_wh, year, cycle, rate)
         return min(max(-(-value.numerator // value.denominator), low), high + 1)
 
-    def narrow(axis: str, one: Results) -> bool:
-        """Whether the axis decides between the steps of the table. A price turns from paying to
-        not paying at some rate or cycle count; look on both sides of each such place.
+    def turning_places(n: int, held: tuple[int, int, int], axis: int) -> Iterable[int]:
+        """Both sides of each place along the axis where this reading starts or stops paying at
+        one end of the prices.
         """
-        ends = {"years": span.years, "cycles": span.cycles, "interest": span.interest}[axis]
-        fixed = cycles if axis == "years" else years
-        first, last = span.cycles if axis == "interest" else span.interest
+        first, last = (span.years, span.cycles, span.interest)[axis - 1]
 
-        def at(end: int, held: int, moved: int) -> int:
-            if axis == "years":
-                return cut(one, end, held, moved)
-            if axis == "cycles":
-                return cut(one, held, end, moved)
-            return cut(one, held, moved, end)
+        def at(moved: int) -> int:
+            key = [n, *held]
+            key[axis] = moved
+            return cut_of(*key)
 
-        for held, end, limit in itertools.product(fixed, ends, (low, high)):
-            start = at(end, held, first) > limit
-            if start == (at(end, held, last) > limit):
+        for limit in (low, high):
+            start = at(first) > limit
+            if start == (at(last) > limit):
                 continue
             below, above = first, last
             while above - below > 1:
                 middle = (below + above) // 2
-                if (at(end, held, middle) > limit) == start:
+                if (at(middle) > limit) == start:
                     below = middle
                 else:
                     above = middle
-            if any(at(ends[0], held, b) != at(ends[1], held, b) for b in (below, above)):
-                return True
+            yield below
+            yield above
+
+    def places() -> Iterable[tuple[int, int, int, int]]:
+        """Points of each reading, at each whole year, on both sides of where it turns."""
+        for n, year in itertools.product(range(len(results)), years):
+            for axis, others in ((3, span.cycles), (2, span.interest)):
+                for other in others:
+                    key = [year, other, 0] if axis == 3 else [year, 0, other]
+                    for place in turning_places(n, (key[0], key[1], key[2]), axis):
+                        key[axis - 1] = place
+                        yield n, key[0], key[1], key[2]
+
+    def between_readings() -> bool:
+        """Whether the readings differ somewhere between the steps of the table."""
+        return any(
+            len({cut_of(m, year, cycle, rate) for m in range(len(results))}) > 1
+            for _, year, cycle, rate in places()
+        )
+
+    def narrow(axis: str, n: int) -> bool:
+        """Whether the axis decides between the steps of the table. A price turns from paying to
+        not paying at some rate or cycle count; look on both sides of each such place.
+        """
+        index = {"years": 1, "cycles": 2, "interest": 3}[axis]
+        ends = (span.years, span.cycles, span.interest)[index - 1]
+        fixed = cycles if axis == "years" else years
+        moving = 2 if axis == "interest" else 3
+        for held, end in itertools.product(fixed, ends):
+            key = [0, 0, 0]
+            key[index - 1] = end
+            key[(1 if axis == "years" else 0)] = held
+            for place in turning_places(n, tuple(key), moving):  # type: ignore[arg-type]
+                key[moving - 1] = place
+                pair = []
+                for value in ends:
+                    key[index - 1] = value
+                    pair.append(cut_of(n, *key))
+                key[index - 1] = end
+                if pair[0] != pair[1]:
+                    return True
         return False
 
     table = {
-        (n, year, cycle, rate): cut(one, year, cycle, rate)
-        for n, one in enumerate(results)
+        (n, year, cycle, rate): cut_of(n, year, cycle, rate)
+        for n in range(len(results))
         for year in years
         for cycle in cycles
         for rate in rates
@@ -384,9 +438,14 @@ def _deciders(results: Sequence[Results], span: Range, capacity_wh: int) -> tupl
             for key, value in table.items()
         )
 
-    found = ["price"] if any(low < value <= high for value in table.values()) else []
+    values = itertools.chain(table.values(), (cut_of(*key) for key in places()))
+    found = ["price"] if any(low < value <= high for value in values) else []
     for axis, name in ((1, "years"), (2, "cycles"), (3, "interest"), (0, "reading")):
-        if differs(axis) or (name != "reading" and any(narrow(name, one) for one in results)):
+        if differs(axis) or (
+            between_readings()
+            if name == "reading"
+            else any(narrow(name, n) for n in range(len(results)))
+        ):
             found.append(name)
     return tuple(found)
 
@@ -416,28 +475,42 @@ def _turns(
 
 
 def _lasting(results: Sequence[Results], span: Range, capacity_wh: int) -> str:
-    """How long a visitor's offer would have to last to pay, counting its most full charges."""
+    """How long a visitor's offer would have to last to pay, counting its most rated charges.
 
-    def first(rate: int) -> int | None:
+    The charges can end a battery's life before its years do. Then no length of life helps.
+    """
+    fewest, most = span.cycles
+
+    def first(rate: int, charges_run_out: bool) -> int | None:
         for years in range(span.years[0] + 1, OFFER_YEARS + 1):
-            if any(
-                _price(one, capacity_wh, years, span.cycles[1], rate) > span.price[0]
-                for one in results
-            ):
-                return years
+            for one in results:
+                if not charges_run_out:
+                    one = replace(
+                        one, battery=[replace(run, discharged_wh=0) for run in one.battery]
+                    )
+                if _price(one, capacity_wh, years, most, rate) > span.price[0]:
+                    return years
         return None
 
-    without, with_loan = first(span.interest[0]), first(span.interest[1])
+    least, top = span.interest
+    without, with_loan = first(least, True), first(top, True)
+    whose = ", the most that sellers claim," if fewest < most else ""
+    spent = f"its {most:,} charges{whose} would be used up"
+    never = f"it would not pay even if it lasted {OFFER_YEARS} years."
     if without is None:
-        return f"It would not pay even if it lasted {OFFER_YEARS} years."
-    if not span.interest[1]:
+        if first(least, False) is None:
+            return never.capitalize()
+        return f"{spent.capitalize()} before it paid for itself."
+    if not top:
         return f"It would have to last {_years(without)}."
-    loan = f"with a loan at {_percent(span.interest[1])}"
+    loan = f"with a loan at {_percent(top)}"
     if with_loan is None:
-        return (
-            f"It would have to last {_years(without)} without interest; {loan} it would not pay "
-            f"even in {OFFER_YEARS}."
+        rest = (
+            f"it would not pay even in {OFFER_YEARS}."
+            if first(top, False) is None
+            else f"{spent} first."
         )
+        return f"It would have to last {_years(without)} without interest; {loan} {rest}"
     return f"It would have to last {_years(without)} without interest, or {with_loan} {loan}."
 
 
@@ -503,6 +576,9 @@ def _times(margin: Fraction) -> str:
     return f"{whole}.{tenth} times" if tenth else f"{whole} times"
 
 
+LEAST_KIND = "the reading that helps a battery least"
+
+
 def _turning(
     span: Range,
     capacity_wh: int,
@@ -533,15 +609,15 @@ def _turning(
             "looked at, but not in every case."
         ]
         if differ:
-            said.append(f"Under the other reading, {_clauses(other, None, 'it')}")
+            said.append(f"Under {LEAST_KIND}, {_clauses(other, None, 'it')}")
         return said
     said = ["It depends.", _clauses(turns, assumed, battery)]
     if others:
         also = f"It also depends {_listed(others)}"
         if differ:
             said.append(
-                f"{also}. The prices above are for the reading that helps a battery more. Under "
-                f"the other, {_clauses(other, None, 'it')}"
+                f"{also}. The prices above are for the reading that helps a battery most. Under "
+                f"the one that helps it least, {_clauses(other, None, 'it')}"
             )
         else:
             said.append(f"{also}.")
