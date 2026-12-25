@@ -281,9 +281,25 @@
     {
       "item": "Fuel adjustment charge",
       "plain": "the fuel surcharge",
-      "margin": "1.25",
+      "highest": {
+        "rate": "2.35",
+        "duty": "0.376",
+        "when": "July to November 2022, above 500 units a month",
+        "cite": [
+          {
+            "source": "merc-fuel-2022",
+            "page": 24,
+            "where": "Paragraph 11.5, table: LT residential, above 500 units"
+          },
+          {
+            "source": "maharashtra-duty-act",
+            "page": 3,
+            "where": "Section 2(1)(e): consumption charges include fuel adjustment charges"
+          }
+        ]
+      },
       "about": "other",
-      "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
+      "why": "It changes from month to month, so no single rate holds for the whole tariff period. An answer is worked out without it and at the highest rate found.",
       "could_change_answer": true,
       "searched_on": "2026-12-23",
       "cite": []

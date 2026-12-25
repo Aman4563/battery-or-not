@@ -10,7 +10,7 @@ import json
 import random
 import sys
 from calendar import monthrange
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, fields, is_dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -73,13 +73,8 @@ def billed(
 ) -> dict[str, Any]:
     found = bill(readings, home, tariff, bank, choices)
     shown = plain(found) | {"total": found.total}
-    shown["missing"] = [
-        {
-            k: gap[k]
-            for k in ("item", "about", "could_change_answer", "above_load_kw", "only", "margin")
-        }
-        for gap in shown["missing"]
-    ]
+    names = ("item", "plain", "about", "could_change_answer", "above_load_kw", "only", "highest")
+    shown["missing"] = [{k: gap[k] for k in names} for gap in shown["missing"]]
     return {"bill": shown, "settled": plain(settle(found.bank, home, tariff, choices))}
 
 
@@ -217,9 +212,15 @@ class Asks:
         return self.asked[self.at - 1]
 
 
-def random_year(name: str, first: datetime, rng: random.Random, months: int = 1) -> HomeYear:
-    """Some whole months, one after another."""
-    minutes = rng.choice((60, 60, 30, 15))
+def random_year(
+    name: str,
+    first: datetime,
+    rng: random.Random,
+    months: int = 1,
+    lengths: Sequence[int] = (60, 60, 30, 15),
+) -> HomeYear:
+    """Some whole months, one after another, in steps of one of these lengths."""
+    minutes = rng.choice(lengths)
     per_hour = 60 // minutes
     ahead = [first.year * 12 + first.month - 1 + k for k in range(months)]
     count = sum(monthrange(at // 12, at % 12 + 1)[1] for at in ahead) * 24 * per_hour

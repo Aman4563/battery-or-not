@@ -2,7 +2,7 @@
 // Their settings are chosen on training homes only, so that a planner has a fair opponent.
 
 import type { HomeYear } from "./home.ts";
-import { days_in, parts } from "./meter.ts";
+import { days_in, minute_of, parts } from "./meter.ts";
 import { ceil, check, floor_of } from "./num.ts";
 import type { Action, View } from "./sim.ts";
 import { DAY } from "./tariff.ts";
@@ -79,10 +79,9 @@ export function Rule(given: Pick<Settings, "name"> & Partial<Settings>): Rule {
   };
 }
 
-const changed = (rule: Rule, changes: Partial<Settings>): Rule =>
+/** The rule with some of its settings changed. */
+export const changed = (rule: Rule, changes: Partial<Settings>): Rule =>
   Rule({ ...rule.fields(), ...changes });
-
-const minute_of = (at: number): number => ((at % DAY) + DAY) % DAY;
 
 function decide(rule: Settings, view: View): Action {
   if (!view.grid) return { battery_wh: 0, car_wh: 0 };
@@ -155,37 +154,37 @@ function in_words(rule: Settings): string {
   return said.join(", ") || "no settings";
 }
 
-const CAR_TIMES: readonly (number | null)[] = [null, 22 * 60, 23 * 60, 0, 2 * 60];
-const EVENINGS: readonly Window[] = [17, 18].flatMap((start) =>
+export const CAR_TIMES: readonly (number | null)[] = [null, 22 * 60, 23 * 60, 0, 2 * 60];
+export const EVENINGS: readonly Window[] = [17, 18].flatMap((start) =>
   [22, 23, 24, 6].map((end): Window => [start * 60, end * 60]),
 );
-const FILLS: readonly Window[] = [
+export const FILLS: readonly Window[] = [
   [9 * 60, 17 * 60],
   [6 * 60, 18 * 60],
   [0, 6 * 60],
 ];
-const DRAWS = [null, 2000, 3000, 4000];
-const FILL_LEVELS = [100, 75, 50, 25];
-const UNITS = [250, 100, 300, 400, 500];
+export const DRAWS = [null, 2000, 3000, 4000];
+export const FILL_LEVELS = [100, 75, 50, 25];
+export const UNITS = [250, 100, 300, 400, 500];
 
 export const DO_NOTHING = Rule({ name: "do nothing" });
-const CAR_LATER = Rule({ name: "charge the car later", car_from: 22 * 60 });
-const STORE_SUN = Rule({ name: "store spare sun", battery: true });
-const SAVE_FOR_PEAK = Rule({
+export const CAR_LATER = Rule({ name: "charge the car later", car_from: 22 * 60 });
+export const STORE_SUN = Rule({ name: "store spare sun", battery: true });
+export const SAVE_FOR_PEAK = Rule({
   name: "save the battery for the evening",
   battery: true,
   give: EVENINGS[0]!,
 });
-const EXPORT_AT_PEAK = changed(SAVE_FOR_PEAK, { name: "export in the evening", export: true });
-const FILL_WHEN_CHEAP = changed(SAVE_FOR_PEAK, {
+export const EXPORT_AT_PEAK = changed(SAVE_FOR_PEAK, { name: "export in the evening", export: true });
+export const FILL_WHEN_CHEAP = changed(SAVE_FOR_PEAK, {
   name: "fill from the grid when cheap",
   fill: FILLS[0]!,
 });
-const FILL_AND_EXPORT = changed(FILL_WHEN_CHEAP, {
+export const FILL_AND_EXPORT = changed(FILL_WHEN_CHEAP, {
   name: "fill when cheap, export at peak",
   export: true,
 });
-const WATCH_UNITS = changed(FILL_AND_EXPORT, { name: "watch the month's units", units: UNITS[0]! });
+export const WATCH_UNITS = changed(FILL_AND_EXPORT, { name: "watch the month's units", units: UNITS[0]! });
 export const RULES: readonly Rule[] = [
   DO_NOTHING,
   CAR_LATER,

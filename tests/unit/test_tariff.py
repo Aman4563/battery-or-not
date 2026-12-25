@@ -53,6 +53,19 @@ def test_the_tariff_page_names_every_tariff() -> None:
     assert all(f"`{tariff_id}`" in page for tariff_id in IDS)
 
 
+def test_the_answer_page_gives_the_highest_surcharges_of_the_files() -> None:
+    page = (Path(__file__).resolve().parents[2] / "docs" / "answer.md").read_text("utf-8")
+    for tariff_id in IDS:
+        tariff = t.load(tariff_id)
+        (most,) = (gap.highest for gap in tariff.missing if gap.highest)
+        duty = "Not known" if most.duty is None else "None"
+        if most.duty:
+            assert tariff.duty
+            duty = f"{tariff.duty.percent}%"
+        rupees = f"Rs {most.rate / 10_000:.2f} a unit"
+        assert f"| {tariff.state} | {rupees} | {most.when} | {duty} |" in page
+
+
 def test_every_source_is_used() -> None:
     used = {cite.source for i in IDS for _, _, cite in t.cited(t.load(i))}
     assert used == set(t.sources())
@@ -259,6 +272,43 @@ def test_missing_items() -> None:
     assert [len(t.load(i).missing) for i in IDS] == [5, 3, 2]
 
 
+def test_the_highest_surcharges_match_a_second_reading() -> None:
+    """Rupees for each unit, the electricity duty on that, and when homes paid it."""
+    found = {
+        i: [
+            (gap.plain, t.rupees(most.rate), most.duty, most.when)
+            for gap in t.load(i).missing
+            if (most := gap.highest)
+        ]
+        for i in IDS
+    }
+    assert found == {
+        "bihar-ds2": [("the fuel surcharge", "1.18", None, "June 2011")],
+        "kerala-lt1": [
+            (
+                "the fuel surcharge",
+                "0.50",
+                0,
+                "20 August 2008 to 28 February 2009, above 80 units a month",
+            )
+        ],
+        # 16% of Rs 2.35 is 37.6 paise.
+        "maharashtra-lt1b": [
+            (
+                "the fuel surcharge",
+                "2.35",
+                3760,
+                "July to November 2022, above 500 units a month",
+            )
+        ],
+    }
+
+
+def test_a_surcharge_costs_its_rate_and_the_duty_that_is_known() -> None:
+    each = {i: g.highest.with_duty for i in IDS for g in t.load(i).missing if g.highest}
+    assert each == {"bihar-ds2": 11_800, "kerala-lt1": 5000, "maharashtra-lt1b": 27_260}
+
+
 # Typed again from the documents: what each part of a file rests on, as source and page.
 PAGES = {
     "bihar-ds2: units": "berc-order-2026 67",
@@ -268,6 +318,7 @@ PAGES = {
     "bihar-ds2: solar[0]": "berc-solar-2018 6",
     "bihar-ds2: solar[0].limits": "berc-solar-2018 4",
     "bihar-ds2: solar[0].year_end": "berc-solar-2018 6",
+    "bihar-ds2: missing[2].highest": "berc-fuel-2011 6",
     "kerala-lt1: units": "kserc-schedule-2024 5",
     "kerala-lt1: time_of_day": "kserc-schedule-2024 40, kserc-schedule-2024 4",
     "kerala-lt1: fixed": "kserc-schedule-2024 5",
@@ -290,6 +341,7 @@ PAGES = {
     "kserc-solar-2020 31, kserc-solar-2020 1",
     "kerala-lt1: solar[2].year_end": "kserc-solar-2020 33",
     "kerala-lt1: solar[2].year_end.last": "kserc-year-end-2026 32",
+    "kerala-lt1: missing[1].highest": "kseb-fuel-2008 1, kseb-fuel-2008 2, kseb-fuel-2009 1",
     "maharashtra-lt1b: units": "merc-order-2026 95, merc-order-2025 583",
     "maharashtra-lt1b: time_of_day": "merc-order-2026 77, merc-order-2025 568",
     "maharashtra-lt1b: per_unit[0]": "merc-order-2026 95",
@@ -301,6 +353,7 @@ PAGES = {
     "merc-solar-2019 12",
     "maharashtra-lt1b: solar[0].grid_support": "merc-order-2026 84, merc-order-2026 83",
     "maharashtra-lt1b: solar[0].grid_support.until_then": "merc-order-2025 581, merc-order-2026 84",
+    "maharashtra-lt1b: missing[1].highest": "merc-fuel-2022 24, maharashtra-duty-act 3",
 }
 
 
@@ -367,6 +420,10 @@ def test_document_lengths() -> None:
         "msedcl-duty-2016": 6,
         "maharashtra-duty-act": 20,
         "merc-year-end-2026": 13,
+        "kseb-fuel-2008": 5,
+        "kseb-fuel-2009": 3,
+        "berc-fuel-2011": 7,
+        "merc-fuel-2022": 26,
     }
 
 
@@ -413,8 +470,14 @@ def test_dates() -> None:
         "msedcl-duty-2016": "2016-11-10",
         "maharashtra-duty-act": "None",
         "merc-year-end-2026": "2026-03-30",
+        "kseb-fuel-2008": "2008-08-19",
+        "kseb-fuel-2009": "2009-03-02",
+        "berc-fuel-2011": "2011-09-03",
+        "merc-fuel-2022": "2022-07-01",
     }
-    assert {str(source.read_on) for source in t.sources().values()} == {"2026-12-23"}
+    for source in t.sources().values():
+        read = "2026-12-25" if "-fuel-" in source.id else "2026-12-23"
+        assert str(source.read_on) == read, source.id
 
 
 Change = Callable[[dict[str, Any]], object]
@@ -479,6 +542,18 @@ BAD: list[tuple[Change, str]] = [
     (lambda d: d["solar"][2]["year_end"].update(kind="lapses"), "was not found"),
     (lambda d: d["missing"].pop(), "year-end rate must be listed"),
     (lambda d: d["units"]["cite"][0].update(page=9999), "has no page 9999"),
+    (lambda d: d["missing"][1]["highest"].update(rate="0"), "greater than 0"),
+    (lambda d: d["missing"][1]["highest"].update(rate="118"), "less than or equal"),
+    (lambda d: d["missing"][1]["highest"].update(duty="0.04"), "the tariff's own percentage"),
+    (lambda d: d["missing"][1]["highest"].update(duty=None), "known if the tariff's duty is"),
+    (lambda d: d["missing"][1]["highest"].update(cite=[]), "at least 1 item"),
+    (
+        lambda d: d["missing"][1]["highest"].update(
+            cite=[{"source": "luminity-kerala", "page": None, "where": "Guide"}]
+        ),
+        "a report can't support",
+    ),
+    (lambda d: d["missing"][0].update(highest=d["missing"][1]["highest"]), "only one item"),
 ]
 
 

@@ -4,7 +4,7 @@
 
 import { year, type Choices, type Home, type YearBill } from "./bill.ts";
 import type { Battery, HomeYear, Session } from "./home.ts";
-import { parts, read_meter, type Readings, type Step } from "./meter.ts";
+import { next_month, read_meter, type Readings, type Step } from "./meter.ts";
 import { ceil_of, check, floor_of, rounded_of, sum } from "./num.ts";
 import { SCALE, type Tariff } from "./tariff.ts";
 
@@ -35,6 +35,13 @@ export type Past = {
   grid: boolean;
 };
 
+/** The steps that are over, to read only. They are not the amounts that get billed. */
+export type History = {
+  readonly length: number;
+  /** One step. An index below zero counts from the last one. */
+  at(index: number): Past | undefined;
+};
+
 /** Everything a controller may know when it decides. */
 export type View = {
   now: number;
@@ -53,7 +60,7 @@ export type View = {
   month_taken_wh: number;
   month_sent_wh: number;
   /** The steps that are over. It grows as the simulation goes on. */
-  past: readonly Past[];
+  past: History;
 };
 
 export type Action = {
@@ -73,9 +80,22 @@ function whole(asked: number): number {
   return check(half ? up - 1 : up) || 0;
 }
 
+/**
+ * What happened in each step, in one list for each amount. An object for each step of a year takes
+ * longer to make than to work out.
+ */
+type Amounts = {
+  load: number[];
+  solar: number[];
+  car: number[];
+  battery: number[];
+  imported: number[];
+  exported: number[];
+};
+
 export type Run = {
   home: HomeYear;
-  steps: Past[];
+  amounts: Amounts;
   /** Energy in the battery at the start of each step, and after the last one. */
   stored: number[];
   unserved: number[];
@@ -86,40 +106,61 @@ export type Run = {
   missed_car_wh: number;
 };
 
-export const discharged_wh = (run: Run): number =>
-  sum(run.steps.map((s) => -Math.min(s.battery_wh, 0)));
+const step_at = (home: HomeYear, amounts: Amounts, index: number): Past => ({
+  start: home.start + home.minutes * index,
+  load_wh: amounts.load[index]!,
+  solar_wh: amounts.solar[index]!,
+  car_wh: amounts.car[index]!,
+  battery_wh: amounts.battery[index]!,
+  imported_wh: amounts.imported[index]!,
+  exported_wh: amounts.exported[index]!,
+  grid: home.grid[index]!,
+});
+
+export const steps_of = ({ home, amounts }: Run): Past[] =>
+  amounts.load.map((_, index) => step_at(home, amounts, index));
+
+export function discharged_wh(run: Run): number {
+  let given = 0;
+  for (const moved of run.amounts.battery) given = check(given - Math.min(moved, 0));
+  return given;
+}
 
 /** What the meters saw. Each step is netted as a whole, so long steps hide some traffic. */
-export function meter_steps(run: Run): Step[] {
-  return run.steps.map((s, i) => ({
-    start: s.start,
-    minutes: run.home.minutes,
-    imported: s.imported_wh,
-    exported: s.exported_wh,
-    generated: s.solar_wh - run.wasted[i]!,
+export function meter_steps({ home, amounts, wasted }: Run): Step[] {
+  return amounts.imported.map((imported, i) => ({
+    start: home.start + home.minutes * i,
+    minutes: home.minutes,
+    imported,
+    exported: amounts.exported[i]!,
+    generated: amounts.solar[i]! - wasted[i]!,
   }));
 }
 
 /** Readings by month. */
 export function months(run: Run, tariff: Tariff): Readings[] {
-  const by_month = new Map<string, Step[]>();
+  const by_month: Step[][] = [];
+  let end = -Infinity;
   for (const step of meter_steps(run)) {
-    const at = parts(step.start);
-    const key = `${at.year}-${at.month}`;
-    if (!by_month.has(key)) by_month.set(key, []);
-    by_month.get(key)!.push(step);
+    if (step.start >= end) {
+      by_month.push([]);
+      end = next_month(step.start);
+    }
+    by_month.at(-1)!.push(step);
   }
-  return [...by_month.values()].map((steps) => read_meter(steps, tariff));
+  return by_month.map((steps) => read_meter(steps, tariff));
 }
 
-function charge_most(battery: Battery, stored: number, minutes: number): number {
-  const room = floor_of(battery.capacity_wh - stored, 1000, battery.into);
-  return Math.min(floor_of(battery.power_w, minutes, 60), room);
-}
+/** What the battery can move in one step, whatever is in it. */
+const power_wh = (battery: Battery, minutes: number): number =>
+  floor_of(battery.power_w, minutes, 60);
 
-function discharge_most(battery: Battery, stored: number, minutes: number, keep = true): number {
+const charge_most = (battery: Battery, stored: number, power: number): number =>
+  Math.min(power, floor_of(battery.capacity_wh - stored, 1000, battery.into));
+
+function discharge_most(battery: Battery, stored: number, power: number, keep = true): number {
   const free = Math.max(stored - (keep ? battery.keep_wh : 0), 0);
-  return Math.min(floor_of(battery.power_w, minutes, 60), floor_of(free, battery.out_of, 1000));
+  return Math.min(power, floor_of(free, battery.out_of, 1000));
 }
 
 /** Energy in the battery once a step's charge or discharge is done. Losses round against it. */
@@ -146,8 +187,24 @@ export function simulate(
   let { stored = 0, taken = 0, sent = 0 } = start;
   const { minutes } = home;
   const car_most = floor_of(CAR_W, minutes, 60);
-  const past: Past[] = [];
-  const shown: Past[] = [];
+  const power = power_wh(battery, minutes);
+  const amounts: Amounts = {
+    load: [],
+    solar: [],
+    car: [],
+    battery: [],
+    imported: [],
+    exported: [],
+  };
+  const past: History = {
+    get length() {
+      return amounts.load.length;
+    },
+    at: (index) => {
+      const place = index < 0 ? index + amounts.load.length : index;
+      return place in amounts.load ? step_at(home, amounts, place) : undefined;
+    },
+  };
   const levels = [stored];
   const unserved: number[] = [];
   const wasted: number[] = [];
@@ -155,6 +212,8 @@ export function simulate(
   let missed = 0;
   let need = 0;
   let next_car = 0;
+  // The next start of a month. It is the first step itself where the home starts with a month.
+  let month = next_month(home.start - 1);
   let session: Session | null = null;
 
   for (let index = 0; index < home.load.length; index += 1) {
@@ -170,8 +229,10 @@ export function simulate(
       need = session.need_wh;
     }
     const now = home.start + minutes * index;
-    const clock = parts(now);
-    if (clock.day === 1 && clock.hour === 0 && clock.minute === 0) taken = sent = 0;
+    if (now === month) {
+      taken = sent = 0;
+      month = next_month(now);
+    }
     const solar = floor_of(home.sun[index]!, solar_w, 1000);
     const have = levels[index]!;
     let car: CarView | null = null;
@@ -183,8 +244,8 @@ export function simulate(
       must = clamp(need - car_most * (left - 1), 0, most);
       car = { need_wh: need, leaves: now + minutes * left, most_wh: most, must_wh: must };
     }
-    const fill = charge_most(battery, have, minutes);
-    let give = discharge_most(battery, have, minutes);
+    const fill = charge_most(battery, have, power);
+    let give = discharge_most(battery, have, power);
     const asked = controller.decide({
       now,
       minutes,
@@ -198,7 +259,7 @@ export function simulate(
       car,
       month_taken_wh: taken,
       month_sent_wh: sent,
-      past: shown,
+      past,
     });
     const car_asked = whole(asked.car_wh);
     const battery_asked = whole(asked.battery_wh);
@@ -218,7 +279,7 @@ export function simulate(
     } else {
       // In a cut the house runs on its battery. Without one, the solar plant shuts down too.
       const short = load - (battery.capacity_wh ? solar : 0);
-      give = discharge_most(battery, have, minutes, false);
+      give = discharge_most(battery, have, power, false);
       moved = clamp(-short, -give, fill);
       unserved.push(Math.max(short + moved, 0));
       wasted.push(battery.capacity_wh ? Math.max(-short - moved, 0) : solar);
@@ -231,24 +292,17 @@ export function simulate(
     taken = check(taken + imported);
     sent = check(sent + exported);
     levels.push(after(battery, have, moved));
-    const step: Past = {
-      start: now,
-      load_wh: load,
-      solar_wh: solar,
-      car_wh: charged,
-      battery_wh: moved,
-      imported_wh: imported,
-      exported_wh: exported,
-      grid,
-    };
-    past.push(step);
-    // A copy, so that a controller can't alter what is billed.
-    shown.push({ ...step });
+    amounts.load.push(load);
+    amounts.solar.push(solar);
+    amounts.car.push(charged);
+    amounts.battery.push(moved);
+    amounts.imported.push(imported);
+    amounts.exported.push(exported);
   }
   if (session) missed = check(missed + need);
   return {
     home,
-    steps: past,
+    amounts,
     stored: levels,
     unserved,
     wasted,

@@ -704,6 +704,5 @@ def test_every_gap_that_could_change_an_answer_has_plain_words(tariff_id: str) -
 
 
 @pytest.mark.parametrize("tariff_id", tariff_ids())
-def test_the_fuel_surcharge_is_a_small_missing_item_everywhere(tariff_id: str) -> None:
-    fuel = [g for g in load(tariff_id).missing if g.plain == "the fuel surcharge"]
-    assert [(g.could_change_answer, g.margin) for g in fuel] == [(True, "1.25")]
+def test_only_the_fuel_surcharge_has_a_highest_rate_and_it_does_everywhere(tariff_id: str) -> None:
+    assert [g.plain for g in load(tariff_id).missing if g.highest] == ["the fuel surcharge"]

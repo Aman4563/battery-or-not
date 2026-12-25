@@ -2,44 +2,24 @@
 //
 // This shows that the two engines agree. It does not show that a bill is right: both can share one
 // mistake. The hand-worked bills are for that.
-//
-// Python pipes the cases here. Nothing is stored, and a failure names the case and the field, never
-// an amount.
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 
 import { bill, settle, ways, type Home } from "../src/engine/bill.ts";
 import { HomeYear } from "../src/engine/home.ts";
 import { read_meter } from "../src/engine/meter.ts";
 import { Rule, tune } from "../src/engine/rules.ts";
-import { discharged_wh, score, simulate, type Action, type Run } from "../src/engine/sim.ts";
-import { load, ROOT } from "./files.ts";
-
-/** Where two values first differ, or null. It says where, never what. */
-function differs(ours: unknown, theirs: unknown, at = ""): string | null {
-  if (ours === theirs) return null;
-  if (typeof ours !== "object" || typeof theirs !== "object" || !ours || !theirs) return at || "it";
-  const names = new Set([...Object.keys(ours), ...Object.keys(theirs)]);
-  if (Array.isArray(ours) !== Array.isArray(theirs)) return at || "it";
-  for (const name of names) {
-    const found = differs((ours as any)[name], (theirs as any)[name], `${at}.${name}`);
-    if (found) return found;
-  }
-  return null;
-}
-
-function outcome(work: () => unknown): unknown {
-  try {
-    return work();
-  } catch (error) {
-    if (error instanceof RangeError) throw error;
-    return { refused: (error as Error).message };
-  }
-}
+import {
+  discharged_wh,
+  score,
+  simulate,
+  steps_of,
+  type Action,
+  type Run,
+} from "../src/engine/sim.ts";
+import { load } from "./files.ts";
+import { cases, differs, outcome } from "./python.ts";
 
 function billed(one: any, home: Home): unknown {
   const tariff = load_once(one.tariff);
@@ -50,7 +30,8 @@ function billed(one: any, home: Home): unknown {
     could_change_answer: g.could_change_answer,
     above_load_kw: g.above_load_kw,
     only: g.only,
-    margin: g.margin,
+    plain: g.plain,
+    highest: g.highest,
   }));
   return { bill: { ...made, missing }, settled: settle(made.bank, home, tariff, one.choices) };
 }
@@ -96,7 +77,7 @@ const WORK: Record<string, (one: any) => unknown> = {
     );
     if (one.rule) assert.equal(Rule(one.rule).settings, one.settings);
     return {
-      steps: run.steps,
+      steps: steps_of(run),
       stored: run.stored,
       unserved: run.unserved,
       wasted: run.wasted,
@@ -119,24 +100,15 @@ const WORK: Record<string, (one: any) => unknown> = {
 };
 
 test("both engines say the same about every case", { timeout: 600_000 }, async () => {
-  const python = spawn("uv", ["run", "--locked", "python", "scripts/engine_cases.py"], {
-    cwd: fileURLToPath(ROOT),
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  const ended = new Promise<number | null>((done) => python.on("close", done));
   const seen: Record<string, number> = {};
   const readings = new Map<string, number>();
   const rules = new Map<string, number>();
   let line = 0;
   let longer = 0;
-  for await (const text of createInterface({ input: python.stdout, crlfDelay: Infinity })) {
-    const one = JSON.parse(text);
+  for await (const one of cases("engine_cases.py")) {
     line += 1;
     const where = differs(WORK[one.kind]!(one), one.expect);
-    if (where) {
-      python.kill();
-      assert.fail(`case ${line} (${one.kind}, ${one.tariff}) differs at ${where}`);
-    }
+    assert.equal(where, null, `case ${line} (${one.kind}, ${one.tariff}) differs at ${where}`);
     seen[one.kind] = (seen[one.kind] ?? 0) + 1;
     if (one.kind === "month" && !("refused" in one.expect)) {
       const key = [one.tariff, one.home.scheme, ...Object.values(one.choices)].join(" ");
@@ -149,7 +121,6 @@ test("both engines say the same about every case", { timeout: 600_000 }, async (
       rules.set(name, (rules.get(name) ?? 0) + one.made.load.length / (1440 / one.made.minutes));
     }
   }
-  assert.equal(await ended, 0, "the cases did not all arrive");
   const priced = [...readings.values()].reduce((a, b) => a + b, 0);
   assert.ok(priced >= 10_000, "too few months");
   assert.equal(readings.size, 19, "not every tariff, scheme and reading");

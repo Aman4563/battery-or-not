@@ -14,8 +14,16 @@ export function sum(values: readonly number[]): number {
   return total;
 }
 
+/**
+ * Up to here a quotient of two whole numbers, as JavaScript rounds it, stays on the right side of
+ * every whole number. It would have to be nearer to one than 1 / bottom, and it never is.
+ */
+const NEAR = 2 ** 52;
+
 /** Python's `a // b`: down, not towards zero. */
 export function floor_div(top: number, bottom: number): number {
+  if (bottom > 0 && bottom < NEAR && top < NEAR && top > -NEAR)
+    return Math.floor(check(top) / check(bottom)) + 0;
   const rest = check(top) % check(bottom);
   const whole = (top - rest) / bottom;
   return rest !== 0 && rest < 0 !== bottom < 0 ? whole - 1 : whole;
@@ -54,7 +62,12 @@ export function ceil_of(a: number, b: number, bottom: number): number {
 
 /** a * b / bottom to the nearest whole number. */
 export function rounded_of(a: number, b: number, bottom: number): number {
-  const exact = BigInt(check(a)) * BigInt(check(b));
+  const top = check(a) * check(b);
+  if (top < NEAR / 4 && top > -NEAR / 4 && check(bottom) < NEAR / 4) {
+    const size = floor_div(2 * Math.abs(top) + bottom, 2 * bottom);
+    return top < 0 ? -size || 0 : size;
+  }
+  const exact = BigInt(a) * BigInt(b);
   const low = BigInt(check(bottom));
   const size = (2n * (exact < 0n ? -exact : exact) + low) / (2n * low);
   return check(Number(exact < 0n ? -size : size));

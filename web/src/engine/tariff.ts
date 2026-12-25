@@ -103,6 +103,10 @@ export type NetMetering = {
   kind: "net_metering";
   id: string;
   name: string;
+  /** What an answer worked out on these rules says that it stands on. */
+  plain: string | null;
+  /** A way of these rules that isn't worked out, as a whole sentence for the answer. */
+  left_out: string | null;
   status: Status;
   limits: Limits;
   netting: Netting;
@@ -115,6 +119,8 @@ export type NetBilling = {
   kind: "net_billing";
   id: string;
   name: string;
+  plain: string | null;
+  left_out: string | null;
   status: Status;
   limits: Limits;
   export_rate: number;
@@ -123,13 +129,25 @@ export type NetBilling = {
 };
 export type Scheme = NetMetering | NetBilling;
 
+/** The most that an official text gives for a charge on each unit that keeps changing. */
+export type Highest = {
+  rate: number;
+  /** The electricity duty on it, for each unit. Null where the tariff's duty isn't known. */
+  duty: number | null;
+  /** When it was charged, and to whom. */
+  when: string;
+  cite: Cites;
+};
+
 export type Missing = {
   item: string;
+  /** The item in everyday words, for the sentence. Given if it could change an answer. */
+  plain: string | null;
   about: "duty" | "year_end" | "subsidy" | "grid_support" | "other";
   could_change_answer: boolean;
   above_load_kw: number | null;
-  /** A margin of its own, for an item that is smaller than most. */
-  margin: string | null;
+  /** For a charge on each unit. An answer is worked out without it and at this rate. */
+  highest: Highest | null;
   /** The homes that the item is about, where it isn't every home. */
   only: "homes_without_solar" | null;
 };
@@ -149,6 +167,9 @@ export type Tariff = {
   solar: readonly Scheme[];
   missing: readonly Missing[];
 };
+
+/** What it adds to the price of a unit, as far as the duty is known. */
+export const with_duty = (most: Highest): number => most.rate + (most.duty ?? 0);
 
 /** A rate in rupees, such as "6.75" or "-0.85", in ten-thousandths of a rupee. */
 export function parse_rate(value: unknown): number {
@@ -258,9 +279,11 @@ function grid_support(given: Raw): GridSupport | null {
 function scheme(given: Raw): Scheme {
   const kind = one_of(given.kind, ["net_metering", "net_billing"]);
   const limits = { ...given.limits, earlier_plants_stay: given.limits.earlier_plants_stay ?? false };
+  const said = { plain: given.plain ?? null, left_out: given.left_out ?? null };
   if (kind === "net_metering")
     return {
       ...given,
+      ...said,
       limits,
       netting: netting(given.netting),
       grid_support: grid_support(given.grid_support),
@@ -269,7 +292,13 @@ function scheme(given: Raw): Scheme {
   const peak = given.peak
     ? { ...given.peak, start: parse_time(given.peak.start), end: parse_time(given.peak.end) }
     : null;
-  return { ...given, limits, export_rate: parse_rate(given.export_rate), peak };
+  return { ...given, ...said, limits, export_rate: parse_rate(given.export_rate), peak };
+}
+
+function highest(given: Raw): Highest | null {
+  if (!given) return null;
+  const duty = given.duty === null ? null : parse_rate(given.duty);
+  return { ...given, rate: parse_rate(given.rate), duty };
 }
 
 /** A tariff from the parsed JSON of its file. */
@@ -301,9 +330,10 @@ export function parse_tariff(given: Raw): Tariff {
     solar: given.solar.map(scheme),
     missing: given.missing.map((m: Raw) => ({
       ...m,
+      plain: m.plain ?? null,
       above_load_kw: m.above_load_kw ?? null,
       only: m.only ?? null,
-      margin: m.margin ?? null,
+      highest: highest(m.highest),
     })),
   };
 }
