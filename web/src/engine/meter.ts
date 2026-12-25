@@ -39,7 +39,8 @@ export function parts(at: number): {
   hour: number;
   minute: number;
 } {
-  const midnight = Math.floor(at / DAY) * DAY;
+  const minute = minute_of(at);
+  const midnight = at - minute;
   if (midnight !== last.at) {
     const date = new Date(midnight * 60_000);
     last = {
@@ -49,7 +50,6 @@ export function parts(at: number): {
       day: date.getUTCDate(),
     };
   }
-  const minute = at - midnight;
   return {
     year: last.year,
     month: last.month,
@@ -60,7 +60,7 @@ export function parts(at: number): {
 }
 
 /** The minutes since midnight. */
-export const minute_of = (at: number): number => ((at % DAY) + DAY) % DAY;
+export const minute_of = (at: number): number => at - Math.floor(at / DAY) * DAY;
 
 /** The start of the month after the one that this time is in. */
 export function next_month(at: number): number {

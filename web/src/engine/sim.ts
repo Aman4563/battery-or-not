@@ -35,6 +35,13 @@ export type Past = {
   grid: boolean;
 };
 
+/** The steps that are over, to read only. They are not the amounts that get billed. */
+export type History = {
+  readonly length: number;
+  /** One step. An index below zero counts from the last one. */
+  at(index: number): Past | undefined;
+};
+
 /** Everything a controller may know when it decides. */
 export type View = {
   now: number;
@@ -53,7 +60,7 @@ export type View = {
   month_taken_wh: number;
   month_sent_wh: number;
   /** The steps that are over. It grows as the simulation goes on. */
-  past: readonly Past[];
+  past: History;
 };
 
 export type Action = {
@@ -73,9 +80,22 @@ function whole(asked: number): number {
   return check(half ? up - 1 : up) || 0;
 }
 
+/**
+ * What happened in each step, in one list for each amount. An object for each step of a year takes
+ * longer to make than to work out.
+ */
+type Amounts = {
+  load: number[];
+  solar: number[];
+  car: number[];
+  battery: number[];
+  imported: number[];
+  exported: number[];
+};
+
 export type Run = {
   home: HomeYear;
-  steps: Past[];
+  amounts: Amounts;
   /** Energy in the battery at the start of each step, and after the last one. */
   stored: number[];
   unserved: number[];
@@ -86,20 +106,34 @@ export type Run = {
   missed_car_wh: number;
 };
 
+const step_at = (home: HomeYear, amounts: Amounts, index: number): Past => ({
+  start: home.start + home.minutes * index,
+  load_wh: amounts.load[index]!,
+  solar_wh: amounts.solar[index]!,
+  car_wh: amounts.car[index]!,
+  battery_wh: amounts.battery[index]!,
+  imported_wh: amounts.imported[index]!,
+  exported_wh: amounts.exported[index]!,
+  grid: home.grid[index]!,
+});
+
+export const steps_of = ({ home, amounts }: Run): Past[] =>
+  amounts.load.map((_, index) => step_at(home, amounts, index));
+
 export function discharged_wh(run: Run): number {
   let given = 0;
-  for (const step of run.steps) given = check(given - Math.min(step.battery_wh, 0));
+  for (const moved of run.amounts.battery) given = check(given - Math.min(moved, 0));
   return given;
 }
 
 /** What the meters saw. Each step is netted as a whole, so long steps hide some traffic. */
-export function meter_steps(run: Run): Step[] {
-  return run.steps.map((s, i) => ({
-    start: s.start,
-    minutes: run.home.minutes,
-    imported: s.imported_wh,
-    exported: s.exported_wh,
-    generated: s.solar_wh - run.wasted[i]!,
+export function meter_steps({ home, amounts, wasted }: Run): Step[] {
+  return amounts.imported.map((imported, i) => ({
+    start: home.start + home.minutes * i,
+    minutes: home.minutes,
+    imported,
+    exported: amounts.exported[i]!,
+    generated: amounts.solar[i]! - wasted[i]!,
   }));
 }
 
@@ -154,8 +188,23 @@ export function simulate(
   const { minutes } = home;
   const car_most = floor_of(CAR_W, minutes, 60);
   const power = power_wh(battery, minutes);
-  const past: Past[] = [];
-  const shown: Past[] = [];
+  const amounts: Amounts = {
+    load: [],
+    solar: [],
+    car: [],
+    battery: [],
+    imported: [],
+    exported: [],
+  };
+  const past: History = {
+    get length() {
+      return amounts.load.length;
+    },
+    at: (index) => {
+      const place = index < 0 ? index + amounts.load.length : index;
+      return place in amounts.load ? step_at(home, amounts, place) : undefined;
+    },
+  };
   const levels = [stored];
   const unserved: number[] = [];
   const wasted: number[] = [];
@@ -210,7 +259,7 @@ export function simulate(
       car,
       month_taken_wh: taken,
       month_sent_wh: sent,
-      past: shown,
+      past,
     });
     const car_asked = whole(asked.car_wh);
     const battery_asked = whole(asked.battery_wh);
@@ -243,24 +292,17 @@ export function simulate(
     taken = check(taken + imported);
     sent = check(sent + exported);
     levels.push(after(battery, have, moved));
-    const step: Past = {
-      start: now,
-      load_wh: load,
-      solar_wh: solar,
-      car_wh: charged,
-      battery_wh: moved,
-      imported_wh: imported,
-      exported_wh: exported,
-      grid,
-    };
-    past.push(step);
-    // A copy, so that a controller can't alter what is billed.
-    shown.push({ ...step });
+    amounts.load.push(load);
+    amounts.solar.push(solar);
+    amounts.car.push(charged);
+    amounts.battery.push(moved);
+    amounts.imported.push(imported);
+    amounts.exported.push(exported);
   }
   if (session) missed = check(missed + need);
   return {
     home,
-    steps: past,
+    amounts,
     stored: levels,
     unserved,
     wasted,

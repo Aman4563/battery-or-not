@@ -16,7 +16,14 @@ import { bill, settle, ways, type Home } from "../src/engine/bill.ts";
 import { HomeYear } from "../src/engine/home.ts";
 import { read_meter } from "../src/engine/meter.ts";
 import { Rule, tune } from "../src/engine/rules.ts";
-import { discharged_wh, score, simulate, type Action, type Run } from "../src/engine/sim.ts";
+import {
+  discharged_wh,
+  score,
+  simulate,
+  steps_of,
+  type Action,
+  type Run,
+} from "../src/engine/sim.ts";
 import { load, ROOT } from "./files.ts";
 
 /** Where two values first differ, or null. It says where, never what. */
@@ -97,7 +104,7 @@ const WORK: Record<string, (one: any) => unknown> = {
     );
     if (one.rule) assert.equal(Rule(one.rule).settings, one.settings);
     return {
-      steps: run.steps,
+      steps: steps_of(run),
       stored: run.stored,
       unserved: run.unserved,
       wasted: run.wasted,
