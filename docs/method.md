@@ -116,6 +116,6 @@ bill or an answer is right, since both can share one mistake.
 
 An answer for one home, one tariff and one battery size works out up to 41 runs of a year, under every
 reading of the solar rules. `node speed/yearly.ts` measures how long that takes in a worker, on made-up
-homes. On two of GitHub's machines (AMD EPYC 9V74 and Arm Neoverse-N2), with every processor shared
-between four programs, it took 0.7 to 1.4 seconds the first time and 0.4 to 1 second after that, with
-steps of an hour. With half-hour steps it took 1.1 to 2.3 and 0.8 to 1.8 seconds.
+homes. On three of GitHub's machines (AMD EPYC 7763 and 9V74, and Arm Neoverse-N2), with every processor
+shared between four programs, it took 0.7 to 2 seconds the first time and 0.4 to 1.4 seconds after that,
+with steps of an hour. With half-hour steps it took 1.1 to 3.3 and 0.7 to 2.5 seconds.
