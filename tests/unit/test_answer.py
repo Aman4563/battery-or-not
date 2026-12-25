@@ -10,7 +10,15 @@ from typing import Any
 
 import pytest
 
-from batteryornot.answer import Answer, Option, Range, Results, answer, yearly_cost
+from batteryornot.answer import (
+    Answer,
+    Contract,
+    Option,
+    Range,
+    Results,
+    answer,
+    yearly_cost,
+)
 from batteryornot.bill import rounded
 from batteryornot.home import SIMULATED
 from batteryornot.tariff import Highest, Missing
@@ -173,7 +181,7 @@ def test_the_run_that_is_kindest_to_the_battery_counts_at_each_point() -> None:
 def test_what_charging_the_car_later_saves_is_named_from_rs_500(saved: int, named: bool) -> None:
     for saves, start in ((100, NO), (40_000, YES + CAVEAT)):
         sentence = ask(results(saves, car_later=BASE - saved)).sentence
-        rupees = f"{saved // 10_000 * 100:,}"
+        rupees = {49_999: "", 50_000: "500", 123_456: "1,200"}[saved]
         line = (
             f" Charging the car at another time saves at least Rs {rupees} a year, battery or not."
         )
@@ -226,16 +234,16 @@ def test_each_end_of_the_lifetime_has_its_own_shape() -> None:
     ]
     assert found.sentence == (
         "It depends. A 5 kWh battery pays at none of the prices we looked at if it lasts 10 years, "
-        "and only below Rs 27,000 per kWh of its size if it lasts 15." + CAVEAT
+        "and only below Rs 1,35,000 (Rs 27,000 per kWh of its size) if it lasts 15." + CAVEAT
     )
     assert ask(results(12_000)).sentence == (
-        "It depends. A 5 kWh battery pays only below Rs 24,000 per kWh of its size if it lasts 10 "
-        "years, and can pay at every price we looked at if it lasts 15." + CAVEAT
+        "It depends. A 5 kWh battery pays only below Rs 1,20,000 (Rs 24,000 per kWh of its size) "
+        "if it lasts 10 years, and can pay at every price we looked at if it lasts 15." + CAVEAT
     )
     wide = Range((1_000_000, 3_000_000), (10, 15), (100_000, 100_000), (0, 0))
     assert ask(results(9000), span=wide).sentence == (
-        "It depends. A 5 kWh battery pays only below Rs 18,000 per kWh of its size if it lasts 10 "
-        "years, and below Rs 27,000 if it lasts 15." + CAVEAT
+        "It depends. A 5 kWh battery pays only below Rs 90,000 (Rs 18,000 per kWh of its size) if "
+        "it lasts 10 years, and below Rs 1,35,000 (Rs 27,000 per kWh) if it lasts 15." + CAVEAT
     )
 
 
@@ -260,10 +268,37 @@ def test_a_turning_price_is_rounded_up(saves: int, printed: int) -> None:
     assert ask(results(saves), span=wide).turns[0].rupees == printed
 
 
+def test_the_price_of_the_whole_battery_is_that_of_a_kwh_times_its_size() -> None:
+    """Rs 9,000 a year for 10 years is Rs 90,000. For 5.12 kWh that is Rs 17,578 for each kWh."""
+    wide = Range((1_000_000, 3_000_000), (10, 10), (100_000, 100_000), (0, 0))
+    found = ask(results(9000), span=wide, capacity=5120)
+    # Both are rounded up to the next hundred: 17,600 x 5.12 = 90,112.
+    assert [(t.rupees, t.whole_rupees) for t in found.turns] == [(17_600, 90_200)]
+    assert "pays only below Rs 90,200 (Rs 17,600 per kWh of its size) if" in found.sentence
+    for turn in (*ask(results(100)).turns, *ask(results(12_000)).turns):
+        assert (turn.rupees is None) == (turn.whole_rupees is None)
+
+
+@pytest.mark.parametrize(
+    ("rupees", "said"),
+    [
+        (600, "600"),
+        (1000, "1,000"),
+        (99_900, "99,900"),
+        (100_000, "1,00,000"),
+        (12_345_600, "1,23,45,600"),
+    ],
+)
+def test_amounts_are_grouped_as_in_india(rupees: int, said: str) -> None:
+    without = {"do nothing": Option(rupees * 100, 0), "charge the car later": Option(0, 0)}
+    found = ask(Results("one", without, (Option(0, 0),)))
+    assert f" saves at least Rs {said} a year, battery or not." in found.sentence
+
+
 def test_a_lifetime_that_no_seller_promises_is_said() -> None:
     long = Range((2_000_000, 3_000_000), (5, 15), (100_000, 100_000), (0, 0))
     found = ask(results(9000), span=replace(long, longest_assumed=True))
-    assert "per kWh of its size if it lasts 15, which no seller promises." in found.sentence
+    assert "per kWh of its size) if it lasts 15, which no seller promises." in found.sentence
     assert "promises" not in ask(results(9000), span=long).sentence
 
 
@@ -301,10 +336,11 @@ def test_readings_that_differ_say_which_one_the_prices_are_for() -> None:
     found = ask(results(12_000, "a"), results(0, "b"))
     assert (found.verdict, found.depends_on) == ("depends", ("price", "years", "reading"))
     assert found.sentence == (
-        "It depends. A 5 kWh battery pays only below Rs 24,000 per kWh of its size if it lasts 10 "
-        "years, and can pay at every price we looked at if it lasts 15. It also depends on how the "
-        "solar rules are read. The prices above are for the reading that helps a battery most. "
-        "Under the one that helps it least, it pays at none of those prices." + CAVEAT
+        "It depends. A 5 kWh battery pays only below Rs 1,20,000 (Rs 24,000 per kWh of its size) "
+        "if it lasts 10 years, and can pay at every price we looked at if it lasts 15. It also "
+        "depends on how the solar rules are read. The prices above are for the reading that helps "
+        "a battery most. Under the one that helps it least, it pays at none of those prices."
+        + CAVEAT
     )
     found = ask(results(16_000, "a"), results(0, "b"))
     assert found.sentence.startswith(
@@ -400,6 +436,85 @@ def test_where_the_figures_depend_the_larger_items_are_still_named() -> None:
     assert found.margin is None
     assert found.named == ("a tax",)
     assert found.sentence.endswith("if it lasts 15. Also not in this bill: a tax." + CAVEAT)
+
+
+HINDSIGHT = (
+    "This is for the way to run the battery that turned out cheapest, picked once the year was "
+    "over. A battery in your home can't do that, so it can save less."
+)
+
+
+def test_hindsight_is_told_wherever_a_battery_can_pay() -> None:
+    tax = (gap("a tax"),)
+    for can_pay in (results(40_000), results(12_000), results(20_000, missing=tax)):
+        for span in (SPAN, SPAN.offer(100_000, "5", 10)):
+            assert ask(can_pay, span=span).hindsight == HINDSIGHT
+    # A "no" is not weaker for it, and neither is one that is close.
+    for cannot in (results(100), results(5000), results(5000, missing=tax)):
+        assert ask(cannot).hindsight is None
+    # Without the surcharge it can't pay and with it it can.
+    assert ask(with_units(6000, 5000)).hindsight == HINDSIGHT
+
+
+CUTS = (
+    " A battery can also carry you through power cuts while its charge lasts. We count what that "
+    "energy costs, and put no price on having light."
+)
+
+
+def test_a_year_with_power_cuts_says_how_they_count() -> None:
+    for saves, said in ((100, NO), (40_000, YES + CAVEAT)):
+        one = replace(results(saves), cuts=True)
+        assert ask(one).sentence == said + CUTS
+        assert ask(results(saves)).sentence == said
+    # It stands before what helps with or without a battery.
+    moved = replace(results(100, car_later=BASE - 50_000), cuts=True)
+    assert ask(moved).sentence == (
+        NO
+        + CUTS
+        + " Charging the car at another time saves at least Rs 500 a year, battery or not."
+    )
+
+
+def on_contract(*bills: tuple[int, int], car_moved: bool = False) -> list[Results]:
+    """One reading for each pair of yearly bills, in rupees, on the own contract and the other."""
+    return [
+        replace(
+            results(100, str(n)),
+            contract=Contract(2000, 4000, 3401, before * 100, after * 100, car_moved),
+        )
+        for n, (before, after) in enumerate(bills)
+    ]
+
+
+def test_a_contract_that_fits_better_is_told_with_both_bills() -> None:
+    assert ask(*on_contract((133_120, 131_200))).sentence == (
+        NO + " Your contract is for 2 kW and you use up to 3.5. One for 4 kW ends the double "
+        "charge and saves Rs 1,920 a year: without a battery you would pay Rs 1,31,200 and not "
+        "Rs 1,33,120. We compared the battery on that contract."
+    )
+    # Two ways to read the solar rules give other bills.
+    assert ask(*on_contract((33_120, 31_200), (30_000, 28_100))).sentence == (
+        NO + " Your contract is for 2 kW and you use up to 3.5. One for 4 kW ends the double "
+        "charge and saves at least Rs 1,900 a year: without a battery you would pay Rs 28,100 to "
+        "31,200 and not Rs 30,000 to 33,120. We compared the battery on that contract."
+    )
+    moved = ask(*on_contract((33_120, 31_200), car_moved=True)).sentence
+    assert moved.startswith(
+        NO + " Your contract is for 2 kW and you use up to 3.5, even if the car is charged at "
+        "another time. One for 4 kW ends"
+    )
+
+
+def test_every_reading_needs_the_same_contract_and_the_same_cuts() -> None:
+    (one,) = on_contract((33_120, 31_200))
+    for other in (
+        results(100, "b"),
+        replace(one, reading="b", contract=Contract(2000, 5000, 3401, 2, 1, False)),
+        replace(one, reading="b", cuts=True),
+    ):
+        with pytest.raises(ValueError, match="the same power cuts and the same contract"):
+            ask(one, other)
 
 
 def test_what_a_reading_stands_on_and_leaves_out_is_always_said() -> None:
@@ -607,17 +722,19 @@ def test_no_point_inside_the_range_contradicts_the_answer(seed: int) -> None:
             else "no"
             for rate in (0, most)
         ]
+        by_surcharge = "surcharge" in found.depends_on
         if verdicts[0] != verdicts[1]:
-            assert "surcharge" in found.depends_on
+            assert by_surcharge
         elif verdicts[0] == "depends":
-            assert "surcharge" not in found.depends_on
+            assert by_surcharge == (found.turns != (found.turns_at_highest or found.turns))
         elif found.figures == "depends":
             assert found.depends_on == ("surcharge",)
         seen: set[bool] = set()
         for _ in range(60):
             point = [rng.choice((low, high, rng.randint(low, high))) for low, high in axes]
             seen.update(pays(one, point, rng.randint(0, most)) for one in readings)
-            rate = rng.choice((0, most))
+            # What decides is told for the bill as it is, or for both ends if both are named.
+            rate = rng.choice((0, most)) if by_surcharge else 0
             here = [pays(one, point, rate) for one in readings]
             seen.update(here)
             if len(set(here)) > 1:
@@ -632,20 +749,25 @@ def test_no_point_inside_the_range_contradicts_the_answer(seed: int) -> None:
                         assert name in found.depends_on, (name, point, other)
         # The ends decide the figures, so a point inside may only agree with them.
         assert found.figures == "depends" or seen == {found.figures == "yes"}
-        for turn in found.turns:
-            kind = [turn.years, span.cycles[1], span.interest[0]]
-            rates = (0, most, *(rng.randint(0, most) for _ in range(5)))
-            # No reading, however kind the rest, pays at the price that is given or above it.
-            if turn.shape == "below":
-                assert turn.rupees is not None
-                price = turn.rupees * 100
-                assert not any(pays(one, [price, *kind], r) for one in readings for r in rates)
-            if turn.shape == "never":
-                low = span.price[0]
-                assert not any(pays(one, [low, *kind], r) for one in readings for r in rates)
-            if turn.shape == "every":
-                high = span.price[1]
-                assert any(pays(one, [high, *kind], r) for one in readings for r in (0, most))
+        for rate, turns in ((0, found.turns), (most, found.turns_at_highest)):
+            for turn in turns:
+                kind = [turn.years, span.cycles[1], span.interest[0]]
+                low, high = span.price
+                at = {
+                    price: any(pays(one, [price, *kind], rate) for one in readings)
+                    for price in (low, high, *((turn.rupees * 100,) if turn.rupees else ()))
+                }
+                # No reading, however kind the rest, pays at the price that is given, and one of
+                # them pays if a kWh costs Rs 100 less.
+                if turn.rupees:
+                    under = max(turn.rupees * 100 - 10_000, low)
+                    assert not at[turn.rupees * 100]
+                    assert any(pays(one, [under, *kind], rate) for one in readings)
+                assert (at[low], at[high]) == {
+                    "never": (False, False),
+                    "below": (True, False),
+                    "every": (True, True),
+                }[turn.shape]
         assert "kWh battery" in found.sentence
         assert not re.search(r"\bbest\b", found.sentence)
 
@@ -678,7 +800,7 @@ ALWAYS = "can pay for itself here, at every price and lifetime we looked at."
             6000,
             1000,
             WITHOUT + NEVER + "pays at none of the prices we looked at if it lasts 10 years, and "
-            "only below Rs 24,000 per kWh of its size if it lasts 15.",
+            "only below Rs 1,20,000 (Rs 24,000 per kWh of its size) if it lasts 15.",
             ("surcharge", "price", "years"),
         ),
         # Rs 16,000 is over the highest cost, Rs 15,000.
@@ -688,8 +810,8 @@ ALWAYS = "can pay for itself here, at every price and lifetime we looked at."
             16_000,
             -1000,
             WITHOUT + ALWAYS + " At Rs 2.00 a unit, the highest that we found in an official text, "
-            "it pays only below Rs 28,000 per kWh of its size if it lasts 10 years, and can pay at "
-            "every price we looked at if it lasts 15.",
+            "it pays only below Rs 1,40,000 (Rs 28,000 per kWh of its size) if it lasts 10 years, "
+            "and can pay at every price we looked at if it lasts 15.",
             ("surcharge", "price", "years"),
         ),
     ],
@@ -722,31 +844,137 @@ def test_an_answer_that_holds_at_both_ends_does_not_name_the_surcharge(
     assert (found.margin, found.depends_on, found.named) == (margin, (), ())
 
 
-def test_how_close_a_yes_is_as_billed_leaves_the_surcharge_out() -> None:
+def with_a_tax(rupees: int, units: int, reading: str = "one", **more: Any) -> Results:
+    """As above, and the bill leaves out a tax as well."""
+    one = with_units(rupees, units, reading)
+    return replace(one, missing=(gap("a tax"), *one.missing), **more)
+
+
+def test_how_close_an_answer_is_is_told_for_the_bill_as_it_is() -> None:
     """Rs 17,000 less 12% is under Rs 15,000. With the surcharge it saves only Rs 15,200."""
-    one = with_units(17_000, -900)
-    found = ask(replace(one, missing=(*one.missing, gap("a tax"))))
+    found = ask(with_a_tax(17_000, -900))
     assert found.margin == Fraction(1_520_000, 1_500_000)
+    assert (found.depends_on, found.named) == (("missing",), ("a tax",))
     assert found.sentence.startswith(
         "It depends on what isn't in this bill: a tax. As billed here, a 5 kWh battery can pay, "
         "but not if it saved 12% less."
     )
-    # A "no" says "more than", which stays true without the surcharge.
-    one = with_units(5000, 800)
-    found = ask(replace(one, missing=(*one.missing, gap("a tax"))))
-    assert found.sentence.endswith("it would only have to save a little more.")
-
-
-@pytest.mark.parametrize(("rupees", "units"), [(12_000, 500), (13_000, -500)])
-def test_where_both_ends_depend_the_prices_are_those_of_the_kinder_end(
-    rupees: int, units: int
-) -> None:
-    found = ask(with_units(rupees, units))
-    assert found.depends_on == ("price", "years")
+    # Rs 5,000 is a third short of Rs 6,666.67. With the surcharge it is Rs 6,600.
+    found = ask(with_a_tax(5000, 800))
+    assert found.margin == Fraction(666_667, 660_000)
+    assert (found.depends_on, found.named) == (("missing",), ("a tax",))
     assert found.sentence == (
-        "It depends. A 5 kWh battery pays only below Rs 26,000 per kWh of its size if it lasts 10 "
-        "years, and can pay at every price we looked at if it lasts 15." + CAVEAT
+        "It depends on what isn't in this bill: a tax. As billed here, a 5 kWh battery doesn't "
+        "pay, but it would only have to save more than 1.3 times as much."
     )
+
+
+HIGHEST = "At a fuel surcharge of Rs 2.00 a unit, the highest that we found in an official text, it"
+
+
+@pytest.mark.parametrize(
+    ("rupees", "units", "sentence"),
+    [
+        # Rs 2,000 needs 3.3 times as much, which stands on its own. Rs 5,000 needs 1.3 times.
+        (
+            2000,
+            1500,
+            "As billed here, a 5 kWh battery doesn't pay, and it would have to save more than 3.3 "
+            f"times as much. {HIGHEST} doesn't pay, but it would only have to save more than 1.3 "
+            "times as much.",
+        ),
+        (
+            0,
+            3300,
+            f"As billed here, a 5 kWh battery saves nothing. {HIGHEST} doesn't pay, but it would "
+            "only have to save a little more.",
+        ),
+        # Rs 40,000 pays with 62% less. Rs 20,000 doesn't pay with 25% less.
+        (
+            40_000,
+            -10_000,
+            "As billed here, a 5 kWh battery can pay, but not if it saved 63% less. "
+            f"{HIGHEST} can pay, but not if it saved 25% less." + CAVEAT,
+        ),
+    ],
+)
+def test_a_surcharge_that_alone_brings_an_answer_close_is_named(
+    rupees: int, units: int, sentence: str
+) -> None:
+    found = ask(with_a_tax(rupees, units))
+    assert found.margin is not None
+    assert found.margin < 2
+    assert (found.depends_on, found.named) == (
+        ("surcharge", "missing"),
+        ("a tax", "the fuel surcharge"),
+    )
+    start = "It depends on what isn't in this bill: a tax and the fuel surcharge. "
+    assert found.sentence == start + sentence
+    # Beside rules in dispute the surcharge is named in the same way.
+    found = ask(replace(with_units(rupees, units), disputed=True))
+    assert found.depends_on == ("surcharge", "dispute", "missing")
+    start = (
+        "It depends on solar rules that are in dispute and on what isn't in this bill: the fuel "
+        "surcharge. "
+    )
+    assert found.sentence == start + sentence
+
+
+def test_where_the_prices_at_the_two_ends_differ_both_are_said() -> None:
+    cheap = "only below Rs 1,20,000 (Rs 24,000 per kWh of its size) if it lasts 10 years"
+    dear = "only below Rs 1,30,000 (Rs 26,000 per kWh of its size) if it lasts 10 years"
+    rest = ", and can pay at every price we looked at if it lasts 15."
+    for rupees, units, first, last in ((12_000, 500, cheap, dear), (13_000, -500, dear, cheap)):
+        found = ask(with_units(rupees, units))
+        assert found.depends_on == ("surcharge", "price", "years")
+        assert found.sentence == (
+            f"{WITHOUT}pays {first}{rest} At Rs 2.00 a unit, the highest that we found in an "
+            f"official text, it pays {last}{rest}" + CAVEAT
+        )
+        assert [t.rupees for t in found.turns] == [24_000 if first == cheap else 26_000, None]
+        assert [t.rupees for t in found.turns_at_highest] == [
+            24_000 if last == cheap else 26_000,
+            None,
+        ]
+
+
+def test_prices_that_print_alike_at_both_ends_are_said_once() -> None:
+    """Rs 11,990 and Rs 11,994 a year: Rs 23,980 and Rs 23,988 for each kWh."""
+    found = ask(with_units(11_990, 2))
+    assert found.depends_on == ("price", "years")
+    assert found.turns_at_highest == ()
+    assert found.sentence == ask(results(12_000)).sentence
+
+
+def test_every_price_is_said_only_if_it_holds_at_both_ends() -> None:
+    """Rs 21,000 a year pays for Rs 21,000 a kWh over 5 years, and the highest price is 22,070.
+    With 3,000 units at Rs 2 it is Rs 27,000, which pays without interest and not with 8.65%.
+    """
+    found = ask(with_units(21_000, 3000), span=REAL)
+    every = "can pay here at every price and lifetime we looked at, but not in every case."
+    assert found.sentence == (
+        f"{WITHOUT}pays only below Rs 1,05,000 (Rs 21,000 per kWh of its size) if it lasts 5 "
+        "years, and can pay at every price we looked at if it lasts 15. At Rs 2.00 a unit, the "
+        f"highest that we found in an official text, it {every} It also depends on the interest "
+        "rate." + CAVEAT
+    )
+    found = ask(with_units(24_000, 1500), span=REAL)
+    assert found.sentence == f"It depends on the interest rate. A 5 kWh battery {every}" + CAVEAT
+
+
+def test_what_decides_is_told_for_the_bill_as_it_is() -> None:
+    """The rated charges matter only to a battery that is used. The surcharge lifts that run from
+    Rs 9,995 to 11,995 a year, just above the Rs 11,990 of an idle one. No price prints differently.
+    """
+    span = Range((2_000_000, 3_000_000), (10, 15), (3000, 100_000), (0, 0))
+    without = {name: Option(BASE, 5_000_000) for name in ("do nothing", "charge the car later")}
+    idle = Option(BASE - 1_199_000, 5_000_000)
+    used = Option(BASE - 999_500, 4_000_000, 2_500_000)
+    one = Results("one", without, (idle, used), (surcharge("2.00"),))
+    assert ask(one, span=span).depends_on == ("price", "years")
+    lifted = replace(used, cost=used.cost - 200_000)
+    billed = Results("one", without, (idle, lifted))
+    assert ask(billed, span=span).depends_on == ("price", "years", "cycles")
 
 
 def test_an_option_that_gets_cheaper_in_between_is_seen() -> None:
@@ -761,10 +989,8 @@ def test_an_option_that_gets_cheaper_in_between_is_seen() -> None:
     }
     found = ask(Results("one", without, (run,), (surcharge("2.00"),)))
     assert found.depends_on == ("surcharge",)
-    assert [(t.years, t.shape, t.rupees) for t in found.turns] == [
-        (10, "never", None),
-        (15, "below", 24_000),
-    ]
+    for turns in (found.turns, found.turns_at_highest):
+        assert [turn.shape for turn in turns] == ["never", "never"]
     assert found.sentence == (
         NAMED + "Without it and " + AT_MOST + "a 5 kWh battery doesn't pay for itself here, even "
         "at the lowest price and longest life we looked at. In between it may." + CAVEAT
@@ -800,9 +1026,11 @@ def test_the_surcharge_and_the_reading_can_both_decide() -> None:
     found = ask(with_units(12_000, 2000, "a"), with_units(2000, 7000, "b"))
     assert found.depends_on == ("surcharge", "price", "years", "reading")
     assert found.sentence == (
-        WITHOUT + "pays only below Rs 24,000 per kWh of its size if it lasts 10 years, and can pay "
-        "at every price we looked at if it lasts 15. At Rs 2.00 a unit, the highest that we found "
-        "in an official text, it " + ALWAYS + " It also depends on how the solar rules are read. "
+        WITHOUT + "pays only below Rs 1,20,000 (Rs 24,000 per kWh of its size) if it lasts 10 "
+        "years, and can pay at every price we looked at if it lasts 15. At Rs 2.00 a unit, the "
+        "highest that we found in an official text, it "
+        + ALWAYS
+        + " It also depends on how the solar rules are read. "
         "The prices above are for the reading that helps a battery most." + CAVEAT
     )
     found = ask(with_units(16_000, 0, "a"), with_units(6000, 5000, "b"))
@@ -822,9 +1050,18 @@ def test_a_visitors_offer_can_depend_on_the_surcharge() -> None:
         "warranty. At Rs 2.00 a unit, the highest that we found in an official text, it can pay "
         "for itself here over the 10 years of its warranty." + TAKEN
     )
-    # Where it pays at neither end, how long it would have to last is told for the kinder end.
+    # Where it pays at neither end, how long it would have to last is told for the bill as it is:
+    # Rs 1,25,000 at Rs 8,000 a year. With the surcharge it would be 13 years.
     assert ask(with_units(8000, 1000), span=offer).sentence.endswith(
-        "doesn't pay for itself here. It would have to last 13 years."
+        "doesn't pay for itself here. It would have to last 16 years."
+    )
+    # A close call says it before it speaks of the surcharge.
+    assert ask(with_a_tax(4000, 1500), span=offer).sentence == (
+        "It depends on what isn't in this bill: a tax and the fuel surcharge. As billed here, this "
+        "5 kWh offer doesn't pay over the 10 years of its warranty, and the battery would have to "
+        "save more than 3.1 times as much. It would not pay even if it lasted 25 years. "
+        f"{HIGHEST} doesn't pay over the 10 years of its warranty, but the battery would only have "
+        "to save more than 1.7 times as much."
     )
 
 
@@ -873,7 +1110,7 @@ def test_more_surcharge_never_makes_a_battery_better_that_buys_more_units() -> N
         assert ranks == sorted(ranks, reverse=True) or ranks[0] == 1 == ranks[-1]
         # A "no" stays one, and the prices are those without it.
         assert ranks[0] or not any(ranks)
-        assert len({one.turns for one in found if one.turns}) <= 1
+        assert len({one.turns for one in found if one.turns}) <= 1 or ranks[0] != 1
 
 
 HALF = 5120 * 365 // 2

@@ -8,8 +8,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
-from batteryornot.answer import Option, Results
-from batteryornot.bill import Home, scheme_of, ways, year
+from batteryornot.answer import Contract, Option, Results
+from batteryornot.bill import (
+    Choices,
+    Home,
+    above_contract,
+    fitting_contract,
+    scheme_of,
+    ways,
+    year,
+)
 from batteryornot.home import NO_BATTERY, Battery, HomeYear
 from batteryornot.meter import Readings
 from batteryornot.rules import (
@@ -28,7 +36,7 @@ from batteryornot.rules import (
     Window,
 )
 from batteryornot.sim import missed_car_cost, simulate
-from batteryornot.tariff import Tariff
+from batteryornot.tariff import FixedByDemand, Tariff
 
 AT_ONCE, TEN, ELEVEN, MIDNIGHT, _ = CAR_TIMES
 
@@ -72,6 +80,8 @@ RUNS: tuple[Rule, ...] = (
         for hours in (KERALA, KERALA_SOLAR, BIHAR, MAHARASHTRA)
         for rule in (SAVE_FOR_PEAK, EXPORT_AT_PEAK, FILL_WHEN_CHEAP, FILL_AND_EXPORT)
     ),
+    # Bihar's night costs less than its evening and more than its day: serve until it is empty.
+    replace(_at(FILL_WHEN_CHEAP, BIHAR), give=(BIHAR.evening[0], BIHAR.cheap[0])),
     # Bihar's charge on the highest draw of the month.
     *(
         replace(_at(rule, BIHAR), draw_most_w=most)
@@ -110,7 +120,10 @@ def yearly(
     home_year: HomeYear,
     runs: Sequence[Rule] = RUNS,
 ) -> tuple[Results, ...]:
-    """What every run costs from 1 April to 31 March, under each reading that `ways` gives."""
+    """What every run costs from 1 April to 31 March, under each reading that `ways` gives.
+
+    If a bigger contract is cheaper for the home without a battery, every run is billed on it.
+    """
     _check_year(home_year)
     if battery.capacity_wh <= 0 or battery.power_w <= 0:
         raise ValueError("A battery needs a size and a power above zero.")
@@ -125,7 +138,9 @@ def yearly(
         kept.append(_Kept(rule, tuple(run.months(tariff)), missed, run.discharged_wh))
 
     found = []
-    for way, choices in readings:
+    contracts = _contracts(readings, [one for one in kept if not one.rule.battery], tariff)
+    for (own, choices), contract in zip(readings, contracts, strict=True):
+        way = replace(own, contract_w=contract.taken_w) if contract else own
         without, with_battery = {}, []
         for one in kept:
             bills = year(one.months, way, tariff, choices)
@@ -150,9 +165,45 @@ def yearly(
                 disputed=scheme is not None and scheme.status.state == "disputed",
                 rules=scheme.plain if scheme else None,
                 left_out=scheme.left_out if scheme else None,
+                cuts=not all(home_year.grid),
+                contract=contract,
             )
         )
     return tuple(found)
+
+
+def _contracts(
+    readings: Sequence[tuple[Home, Choices]], alone: Sequence[_Kept], tariff: Tariff
+) -> list[Contract | None]:
+    """The smallest contract that ends the charge for demand above the home's own, for each reading.
+    None for all of them if there is no such charge, or if the home is not cheaper on that contract.
+
+    It goes by the cheapest of the runs `alone`, without a battery.
+    """
+    own, charge = readings[0][0], tariff.fixed
+    stays: list[Contract | None] = [None] * len(readings)
+    if not isinstance(charge, FixedByDemand):
+        return stays
+    cheapest = []
+    for way, choices in readings:
+        totals = [year(one.months, way, tariff, choices).total for one in alone]
+        costs = [total + one.missed_paise for total, one in zip(totals, alone, strict=True)]
+        at = costs.index(min(costs))
+        peak = max(month.peak_w for month in alone[at].months)
+        cheapest.append((alone[at], totals[at], peak))
+    most = max(peak for _, _, peak in cheapest)
+    taken = fitting_contract(most, charge)
+    too_big = own.phase == "single_phase" and taken > charge.max_kw_single_phase * 1000
+    if too_big or not above_contract(most, own.contract_w, charge):
+        return stays
+    found: list[Contract | None] = []
+    for (way, choices), (one, before, peak) in zip(readings, cheapest, strict=True):
+        after = year(one.months, replace(way, contract_w=taken), tariff, choices).total
+        if after >= before:
+            return stays
+        moved = one.rule != DO_NOTHING
+        found.append(Contract(own.contract_w, taken, peak, before, after, moved))
+    return found
 
 
 def _check_year(home_year: HomeYear) -> None:

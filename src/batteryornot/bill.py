@@ -13,6 +13,7 @@ from typing import Literal
 from batteryornot.meter import Readings, day_bounds
 from batteryornot.tariff import (
     Cite,
+    FixedByDemand,
     FixedByPhase,
     FixedByUnits,
     GridSupport,
@@ -382,6 +383,16 @@ def _unit_lines(units: dict[str, int], home: Home, tariff: Tariff, *, allowed: b
     return lines
 
 
+def above_contract(peak_w: int, contract_w: int, charge: FixedByDemand) -> bool:
+    """Whether a month with this draw pays the higher rate for demand above the contract."""
+    return peak_w * 100 > contract_w * charge.excess_above_percent_of_contract
+
+
+def fitting_contract(peak_w: int, charge: FixedByDemand) -> int:
+    """The smallest contract in whole kW that this draw is not above, in W."""
+    return ceil(peak_w * 100, 1000 * charge.excess_above_percent_of_contract) * 1000
+
+
 def _fixed_lines(total: int, readings: Readings, home: Home, tariff: Tariff) -> list[Line]:
     charge = tariff.fixed
     if isinstance(charge, FixedByUnits):
@@ -410,7 +421,7 @@ def _fixed_lines(total: int, readings: Readings, home: Home, tariff: Tariff) -> 
         return Line("fixed", label, kw, "kW", rate, rounded(kw * rate, RATE), charge.cite)
 
     contract, peak = home.contract_w, readings.peak_w
-    if peak * 100 > contract * charge.excess_above_percent_of_contract:
+    if above_contract(peak, contract, charge):
         return [
             demand("Demand charge", ceil(contract, 1000), charge.per_kw),
             demand(

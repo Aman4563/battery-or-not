@@ -100,6 +100,7 @@
     "least_percent_of_contract": 75,
     "excess_above_percent_of_contract": 105,
     "excess_multiplier": 2,
+    "max_kw_single_phase": 7,
     "cite": [
       {
         "source": "berc-order-2026",
@@ -110,6 +111,11 @@
         "source": "berc-order-2026",
         "page": 74,
         "where": "Condition 1"
+      },
+      {
+        "source": "berc-order-2026",
+        "page": 64,
+        "where": "System of supply: single phase up to 7 kW"
       }
     ]
   },

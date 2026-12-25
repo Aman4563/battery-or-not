@@ -22,8 +22,9 @@ The [rules for using real homes](docs/real-homes.md) are fixed, but no real home
 
 From a home's year with a battery and without one comes [one sentence](docs/answer.md): yes, no or "it
 depends". It weighs what a battery saves, under each way to read the solar rules, against
-[what sellers ask](src/batteryornot/what_sellers_ask.json) for one. It counts money only: light during a
-power cut is not counted. No real home has been run through it yet.
+[what sellers ask](src/batteryornot/what_sellers_ask.json) for one. It counts money only: what a battery
+gives in a power cut is counted as a cost, and light then has no price. No real home has been run through
+it yet.
 
 The bill calculator, the simulator, the simple rules and the sentence are also written in TypeScript, for a
 page to run in the browser. There is no page yet.

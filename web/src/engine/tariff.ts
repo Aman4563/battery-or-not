@@ -46,6 +46,8 @@ export type FixedByDemand = {
   least_percent_of_contract: number;
   excess_above_percent_of_contract: number;
   excess_multiplier: number;
+  /** The largest load that a single-phase supply is given for. */
+  max_kw_single_phase: number;
   cite: Cites;
 };
 

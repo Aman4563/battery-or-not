@@ -8,7 +8,8 @@ means: not even in its kindest case.
 
 The fuel surcharge changes from month to month, so it is a range too: from none to the highest rate
 that an official text gives. A "no" has to hold at the end that is better for the battery, and a
-"yes" at the end that is worse for it.
+"yes" at the end that is worse for it. No bill here has it. So a price or a lifetime in the sentence
+is the one as billed, unless the sentence names the surcharge and says what holds at both ends.
 
 Costs and savings are whole paise before they are compared. The same answer in another language
 then needs the same whole numbers and no more.
@@ -17,14 +18,16 @@ then needs the same whole numbers and no more.
 import functools
 import itertools
 import math
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Literal, NamedTuple
 
-from batteryornot.bill import WH_RATE, rounded
+from batteryornot.bill import WH_RATE, ceil, rounded
 from batteryornot.rules import DO_NOTHING
-from batteryornot.tariff import Highest, Missing, parse_rate, rupees
+from batteryornot.tariff import Highest, Missing, parse_rate
+from batteryornot.tariff import rupees as rate_in_rupees
 
 Verdict = Literal["yes", "no", "depends"]
 Shape = Literal["never", "below", "every"]
@@ -110,6 +113,24 @@ class Option:
 
 
 @dataclass(frozen=True)
+class Contract:
+    """A contract for more demand, which costs the home less than its own does. It ends the charge
+    for what is drawn above the contract, and every option is billed on it.
+    """
+
+    own_w: int
+    taken_w: int
+    peak_w: int
+    """The year's highest draw of the home without a battery, run in its cheapest way."""
+    before: int
+    """That home's bills of the year on its own contract, in paise."""
+    after: int
+    """The same on the contract that is taken."""
+    car_moved: bool
+    """Whether that way charges the car at another time than now."""
+
+
+@dataclass(frozen=True)
 class Results:
     """Every option under one way to read the rules."""
 
@@ -129,6 +150,12 @@ class Results:
     """What this reading stands on, in everyday words, where the sentence has to say it."""
     left_out: str | None = None
     """A way of these rules that isn't worked out, as a whole sentence."""
+    cuts: bool = False
+    """Whether the year has power cuts. A battery then gives energy that is paid for and saves
+    nothing on the bill.
+    """
+    contract: Contract | None = None
+    """The contract that all of this is billed on, if it isn't the home's own."""
 
 
 @dataclass(frozen=True)
@@ -142,6 +169,8 @@ class Turn:
     """
     rupees: int | None
     """Rupees for each kWh, rounded up to the next hundred."""
+    whole_rupees: int | None
+    """That times the size, rounded up in the same way: the price of the whole battery."""
 
 
 @dataclass(frozen=True)
@@ -155,16 +184,31 @@ class Answer:
     """
     margin: Fraction | None
     """For a "no" in the figures, how many times as much the battery would have to save to pay. For
-    a "yes", how many times smaller the saving could be. Taken where the range is closest. None if
-    the figures depend, or if the battery saves nothing anywhere.
+    a "yes", how many times smaller the saving could be. Taken where the range and the surcharge are
+    closest, while the sentence tells it as billed. None if the figures depend, or if the battery
+    saves nothing anywhere.
     """
     turns: tuple[Turn, ...]
-    """For the surcharge and the reading that are kindest to the battery."""
+    """For the bill as it is, under the reading that is kindest to the battery."""
+    turns_at_highest: tuple[Turn, ...]
+    """The same at the highest surcharge. Empty if the sentence doesn't name the surcharge."""
     missing: tuple[str, ...]
     """All that the bill leaves out and could change the answer, for a page to list."""
     named: tuple[str, ...]
     """Those of them that the sentence names, because they could turn it."""
+    hindsight: str | None
+    """What to show beside "can pay", as whole sentences. None where the battery doesn't pay."""
     sentence: str
+
+
+HINDSIGHT = (
+    "This is for the way to run the battery that turned out cheapest, picked once the year was "
+    "over. A battery in your home can't do that, so it can save less."
+)
+CUTS = (
+    "A battery can also carry you through power cuts while its charge lasts. We count what that "
+    "energy costs, and put no price on having light."
+)
 
 
 def yearly_cost(
@@ -238,7 +282,8 @@ def answer(
     simulated: Sequence[str] = (),
 ) -> Answer:
     """A battery pays at a price and lifetime if one of its runs saves more than it costs."""
-    most = _check(results, capacity_wh)
+    fuel = _check(results, capacity_wh)
+    most = fuel.highest if fuel else None
     if span.capacity_wh not in (None, capacity_wh):
         raise ValueError("the offer is for another size than the one that was run")
 
@@ -253,8 +298,6 @@ def answer(
         figures, margin = "no", _short_by(kind, span, capacity_wh)
     elif _figures(unkind, span, capacity_wh) == "yes":
         figures, margin = "yes", _spare(unkind, span, capacity_wh)
-    # The ends disagree, or they agree and an option that is cheaper in between may turn it.
-    turned = figures == "depends" and (len(set(at_ends)) > 1 or "depends" not in at_ends)
 
     missing = tuple(dict.fromkeys(g.plain for one in results for g in one.missing if g.plain))
     unknown = tuple(
@@ -263,44 +306,53 @@ def answer(
     # A rule in dispute needs a second set of rules beside it. A home on net billing has none.
     disputed = any(one.disputed for one in results) and len({one.scheme for one in results}) == 1
 
+    # What is said without a word on the surcharge has to hold for the bill as it is.
+    by_surcharge = False
     depends_on: tuple[str, ...] = ()
     named: tuple[str, ...] = ()
-    turns: tuple[Turn, ...] = ()
+    shown: list[tuple[Verdict, tuple[Turn, ...]]] = [("no", ())]
     other: tuple[Turn, ...] = ()
+    near: list[Fraction | None] = []
     if figures == "depends":
+        shown = [
+            (there, () if span.own else _turns(view, span, capacity_wh, max))
+            for view, there in zip(ends, at_ends, strict=True)
+        ]
+        # The ends disagree, or they agree and an option that is cheaper in between may turn it.
+        by_surcharge = shown[0] != shown[-1] or "depends" not in at_ends
+        told = list(zip(ends, at_ends, strict=True))[: 2 if by_surcharge else 1]
         found = {
             name
-            for view, there in zip(ends, at_ends, strict=True)
+            for view, there in told
             if there == "depends"
             for name in _deciders(view, span, capacity_wh)
         }
-        depends_on = ("surcharge",) * turned + tuple(name for name in DECIDERS if name in found)
+        depends_on = tuple(name for name in DECIDERS if name in found)
         # There is no margin to keep here.
         named = unknown
-        if not span.own:
-            turns = _turns(kind, ends, span, capacity_wh, max)
-            if "reading" in depends_on:
-                other = _turns(kind, ends, span, capacity_wh, min)
-    elif margin is not None and margin < ENOUGH:
-        named = unknown
+        if "reading" in found and not span.own:
+            other = _turns(ends[0], span, capacity_wh, min)
+    elif margin is not None and margin < ENOUGH and (disputed or unknown):
+        measure = _spare if figures == "yes" else _short_by
+        near = [measure(view, span, capacity_wh) for view in ends]
+        # If the bill as it is keeps the margin, only the surcharge brings the other answer close.
+        by_surcharge = near[0] is None or near[0] >= ENOUGH
+        close = {*unknown, fuel.plain} if fuel and by_surcharge else {*unknown}
+        named = tuple(name for name in missing if name in close)
         depends_on = ("dispute",) * disputed + ("missing",) * bool(named)
+    depends_on = ("surcharge",) * by_surcharge + depends_on
+    turns = shown[0][1]
 
     verdict: Verdict = "depends" if depends_on else figures
     car = _moving_the_car(results, surcharges)
-    lasting = ""
-    if span.own and figures == "no":
-        lasting = _lasting(kind, span, capacity_wh)
+    lasting = [_lasting(ends[0], span, capacity_wh)] if span.own and figures == "no" else []
 
     rules = tuple(dict.fromkeys(one.rules for one in results if one.rules))
     # Where the rules are named, a dispute about them is said there and not twice.
     aside = disputed and not rules
     said = []
     if figures == "depends":
-        if turned and most:
-            shown = [
-                (there, _turns(view, [view], span, capacity_wh, max))
-                for view, there in zip(ends, at_ends, strict=True)
-            ]
+        if by_surcharge and most:
             said += _by_surcharge(span, capacity_wh, depends_on, most, shown)
         else:
             said += _turning(span, capacity_wh, depends_on, turns, other)
@@ -309,20 +361,19 @@ def answer(
         if named:
             said.append(f"{'Also not' if turns else 'Not'} in this bill: {_listed(named)}.")
     elif verdict == "depends":
-        assert margin is not None  # noqa: S101
         what = ["on solar rules that are in dispute"] if "dispute" in depends_on else []
         if named:
             what.append(f"on what isn't in this bill: {_listed(named)}")
-        # The bill has no surcharge, so how close a "yes" is as billed is measured without one.
-        here = _spare(ends[0], span, capacity_wh) if figures == "yes" else None
-        close = _close(span, capacity_wh, figures, here or margin)
-        said.append(f"It depends {' and '.join(what)}. As billed here, {close}")
+        here = _close(span, figures, near[0], _subject(span, capacity_wh))
+        said += [f"It depends {' and '.join(what)}. As billed here, {here}", *lasting]
+        if by_surcharge and most:
+            there = _close(span, figures, near[-1], "it")
+            said.append(f"At a fuel surcharge of {_highest(most)} {there}")
     else:
         said.append(_plain(span, capacity_wh, figures))
         if aside:
             said.append("The solar rules used here are in dispute.")
-    if lasting:
-        said.append(lasting)
+        said += lasting
     if figures != "no":
         said.append(
             "That takes its price as the whole cost, and all of its stated size as usable."
@@ -330,10 +381,13 @@ def answer(
             else "That leaves out installation and an inverter, and counts the whole stated size "
             "as usable."
         )
+    if results[0].cuts:
+        said.append(CUTS)
+    said += _on_contract([one.contract for one in results if one.contract])
     if car >= CAR_NAMED:
         said.append(
-            f"Charging the car at another time saves at least Rs {car // 10_000 * 100:,} a year, "
-            "battery or not."
+            f"Charging the car at another time saves at least Rs {_grouped(car // 10_000 * 100)} a "
+            "year, battery or not."
         )
     if rules:
         dispute = ", which are in dispute" if disputed else ""
@@ -342,17 +396,28 @@ def answer(
     sentence = " ".join(said)
     if simulated:
         sentence = f"With simulated {' and '.join(simulated)}: {sentence[0].lower()}{sentence[1:]}"
-    return Answer(verdict, figures, depends_on, margin, turns, missing, named, sentence)
+    return Answer(
+        verdict,
+        figures,
+        depends_on,
+        margin,
+        turns,
+        shown[-1][1] if by_surcharge else (),
+        missing,
+        named,
+        None if figures == "no" else HINDSIGHT,
+        sentence,
+    )
 
 
-def _check(results: Sequence[Results], capacity_wh: int) -> Highest | None:
-    """Refuse what can't be compared, and give the highest surcharge that all of it is under."""
+def _check(results: Sequence[Results], capacity_wh: int) -> Missing | None:
+    """Refuse what can't be compared, and give the surcharge that all of it is under."""
     if not results:
         raise ValueError("there are no results")
     if capacity_wh <= 0:
         raise ValueError("a battery needs a capacity")
-    rates = [[gap.highest for gap in one.missing if gap.highest] for one in results]
-    for one, highest in zip(results, rates, strict=True):
+    fuels = [[gap for gap in one.missing if gap.highest] for one in results]
+    for one, fuel in zip(results, fuels, strict=True):
         if set(one.without) != set(results[0].without):
             raise ValueError("every reading needs the same options")
         if not set(one.without) - {DO_NOTHING.name} or DO_NOTHING.name not in one.without:
@@ -361,9 +426,15 @@ def _check(results: Sequence[Results], capacity_wh: int) -> Highest | None:
             raise ValueError("an option without a battery can't have energy from one")
         if not one.battery:
             raise ValueError("no run with a battery")
-        if highest != rates[0] or len(highest) > 1:
+        if [gap.highest for gap in fuel] != [gap.highest for gap in fuels[0]] or len(fuel) > 1:
             raise ValueError("every reading needs the same highest rate, and only one")
-    return rates[0][0] if rates[0] else None
+        if (one.cuts, _contract(one)) != (results[0].cuts, _contract(results[0])):
+            raise ValueError("every reading needs the same power cuts and the same contract")
+    return fuels[0][0] if fuels[0] else None
+
+
+def _contract(one: Results) -> tuple[int, int] | None:
+    return (one.contract.own_w, one.contract.taken_w) if one.contract else None
 
 
 def _cost(option: Option, surcharge: int) -> int:
@@ -618,32 +689,25 @@ def _deciders(view: _View, span: Range, capacity_wh: int) -> tuple[str, ...]:
 
 
 def _turns(
-    kind: _View,
-    ends: Sequence[_View],
-    span: Range,
-    capacity_wh: int,
-    pick: Callable[[Iterable[int]], int],
+    view: _View, span: Range, capacity_wh: int, pick: Callable[[Iterable[int]], int]
 ) -> tuple[Turn, ...]:
     """At both ends of the lifetime, the price below which a battery can pay: for the kindest
     reading where `pick` is max, and for the least kind where it is min.
-
-    No surcharge lets it pay at that price. "Every" is said only if it pays so at one of the ends.
     """
     low, high = span.price
     found = []
     for years in dict.fromkeys(span.years):
-
-        def cut(runs: Sequence[_Saves], years: int = years) -> int:
-            return _cut(runs, span, capacity_wh, years, span.cycles[1], span.interest[0])
-
-        price = pick(cut(runs) for runs in kind)
-        reached = pick(max(cut(view[n]) for view in ends) for n in range(len(kind)))
+        price = pick(
+            _cut(runs, span, capacity_wh, years, span.cycles[1], span.interest[0]) for runs in view
+        )
         if price <= low:
-            found.append(Turn(years, "never", None))
-        elif reached > high:
-            found.append(Turn(years, "every", None))
+            found.append(Turn(years, "never", None, None))
+        elif price > high:
+            found.append(Turn(years, "every", None, None))
         else:
-            found.append(Turn(years, "below", -(-price // 10_000) * 100))
+            rupees = ceil(price, 10_000) * 100
+            whole = ceil(rupees * capacity_wh, 100_000) * 100
+            found.append(Turn(years, "below", rupees, whole))
     return tuple(found)
 
 
@@ -666,7 +730,7 @@ def _lasting(view: _View, span: Range, capacity_wh: int) -> str:
     least, top = span.interest
     without, with_loan = first(least, True), first(top, True)
     whose = ", the most that sellers claim," if fewest < most else ""
-    spent = f"its {most:,} charges{whose} would be used up"
+    spent = f"its {_grouped(most)} charges{whose} would be used up"
     never = f"it would not pay even if it lasted {OFFER_YEARS} years."
     if without is None:
         if first(least, False) is None:
@@ -689,6 +753,11 @@ def _decimal(value: int, places: int) -> str:
     """A whole number of hundredths or thousandths, as a decimal without zeros at its end."""
     whole, part = divmod(value, 10**places)
     return f"{whole}.{part:0{places}}".rstrip("0").rstrip(".")
+
+
+def _grouped(value: int) -> str:
+    """A whole number with commas as in India: 1,20,000."""
+    return re.sub(r"\B(?=(\d\d)*\d{3}$)", ",", str(value))
 
 
 def _size(capacity_wh: int) -> str:
@@ -757,6 +826,10 @@ def _there(span: Range, figures: Verdict, turns: tuple[Turn, ...], subject: str)
     return _clauses(turns, span.years[1] if span.longest_assumed else None, subject)
 
 
+def _highest(most: Highest) -> str:
+    return f"Rs {rate_in_rupees(most.rate)} a unit, the highest that we found in an official text,"
+
+
 def _by_surcharge(
     span: Range,
     capacity_wh: int,
@@ -767,9 +840,9 @@ def _by_surcharge(
     """What holds without the surcharge, and what at the highest one."""
     said = ["It depends on the fuel surcharge, which changes from month to month."]
     subject = _subject(span, capacity_wh)
-    at_most = f"at Rs {rupees(most.rate)} a unit, the highest that we found in an official text,"
+    at_most = f"at {_highest(most)}"
     (first, before), (last, after) = shown
-    if first == last:
+    if shown[0] == shown[1]:
         said.append(f"Without it and {at_most} {_there(span, first, before, subject)}")
         said.append("In between it may." if first == "no" else "In between it may not.")
         return said
@@ -784,17 +857,21 @@ def _by_surcharge(
     return said
 
 
-def _close(span: Range, capacity_wh: int, figures: Verdict, margin: Fraction) -> str:
-    """How near the figures are to the other answer."""
-    subject = _subject(span, capacity_wh)
+def _close(span: Range, figures: Verdict, margin: Fraction | None, subject: str) -> str:
+    """How near the figures are to the other answer, at one surcharge."""
     over = f" over the {_years(span.years[0])} of its warranty" if span.own else ""
     if figures == "yes":
+        if margin is None:
+            return f"{subject} can pay{over}, whatever it saves."
         # The smallest whole percent less at which it no longer pays.
-        less = -(-100 * (margin.numerator - margin.denominator) // margin.numerator)
+        less = ceil(100 * (margin.numerator - margin.denominator), margin.numerator)
         return f"{subject} can pay{over}, but not if it saved {less}% less."
+    if margin is None:
+        return f"{subject} saves nothing."
     more = f"more than {_times(margin)} as much" if margin >= Fraction(11, 10) else "a little more"
     it = "the battery" if span.own else "it"
-    return f"{subject} doesn't pay{over}, but {it} would only have to save {more}."
+    would = f"but {it} would only have" if margin < ENOUGH else f"and {it} would have"
+    return f"{subject} doesn't pay{over}, {would} to save {more}."
 
 
 def _times(margin: Fraction) -> str:
@@ -859,6 +936,30 @@ def _turning(
     return said
 
 
+def _on_contract(found: Sequence[Contract]) -> list[str]:
+    """What the contract that fits saves without a battery."""
+    if not found:
+        return []
+    before = [rounded(one.before, 100) for one in found]
+    after = [rounded(one.after, 100) for one in found]
+    saves = {old - new for old, new in zip(before, after, strict=True)}
+
+    def pay(rupees: Sequence[int]) -> str:
+        ends = dict.fromkeys((min(rupees), max(rupees)))
+        return f"Rs {' to '.join(_grouped(end) for end in ends)}"
+
+    most = max(found, key=lambda one: one.peak_w)
+    draw = _decimal(ceil(most.peak_w, 100), 1)
+    car = ", even if the car is charged at another time" if most.car_moved else ""
+    least = "at least " if len(saves) > 1 else ""
+    return [
+        f"Your contract is for {_decimal(found[0].own_w, 3)} kW and you use up to {draw}{car}. One "
+        f"for {_decimal(found[0].taken_w, 3)} kW ends the double charge and saves {least}Rs "
+        f"{_grouped(min(saves))} a year: without a battery you would pay {pay(after)} and not "
+        f"{pay(before)}. We compared the battery on that contract."
+    ]
+
+
 def _years(years: int) -> str:
     return f"{years} year{'s' if years > 1 else ''}"
 
@@ -875,14 +976,12 @@ def _clauses(turns: tuple[Turn, ...], assumed: int | None, subject: str) -> str:
             lasts += ", which no seller promises"
         before = turns[0].shape if index else None
         start = "" if index else f"{subject} "
-        if turn.shape == "below":
-            if before == "below":
-                said.append(f"below Rs {turn.rupees:,} {lasts}")
-                continue
-            unit = "" if priced else " per kWh of its size"
+        if turn.rupees is not None and turn.whole_rupees is not None:
+            each = f"Rs {_grouped(turn.rupees)} per kWh{'' if priced else ' of its size'}"
+            price = f"Rs {_grouped(turn.whole_rupees)} ({each})"
             priced = True
-            only = "only below" if index else "pays only below"
-            said.append(f"{start}{only} Rs {turn.rupees:,}{unit} {lasts}")
+            only = "" if before == "below" else "only " if index else "pays only "
+            said.append(f"{start}{only}below {price} {lasts}")
         elif turn.shape == "every":
             said.append(f"{start}can pay at every price we looked at {lasts}")
         elif before == "never":

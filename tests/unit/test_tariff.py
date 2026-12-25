@@ -58,7 +58,7 @@ def test_the_answer_page_gives_the_highest_surcharges_of_the_files() -> None:
     for tariff_id in IDS:
         tariff = t.load(tariff_id)
         (most,) = (gap.highest for gap in tariff.missing if gap.highest)
-        duty = "Not known" if most.duty is None else "None"
+        duty = "None added, as we found no text on it" if most.duty is None else "None"
         if most.duty:
             assert tariff.duty
             duty = f"{tariff.duty.percent}%"
@@ -97,7 +97,9 @@ def test_fixed_charges_match_a_second_reading() -> None:
     assert rows == [" ".join(row.split()) for row in re.split(r"[|\n]", KERALA_FIXED.strip())]
     assert isinstance(bihar, t.FixedByDemand)
     assert (bihar.per_kw, bihar.least_percent_of_contract) == (800_000, 75)
+    # The sentence on a contract that fits speaks of "the double charge".
     assert (bihar.excess_above_percent_of_contract, bihar.excess_multiplier) == (105, 2)
+    assert bihar.max_kw_single_phase == 7
     assert isinstance(maharashtra, t.FixedByPhase)
     assert (maharashtra.single_phase, maharashtra.three_phase) == (1_300_000, 4_350_000)
     assert (maharashtra.per_10_kw_above_10_kw, maharashtra.urban) == (2_150_000, 100_000)
@@ -314,7 +316,7 @@ PAGES = {
     "bihar-ds2: units": "berc-order-2026 67",
     "bihar-ds2: time_of_day": "berc-order-2026 77, berc-order-2026 56",
     "bihar-ds2: per_unit[0]": "berc-order-2026 75",
-    "bihar-ds2: fixed": "berc-order-2026 67, berc-order-2026 74",
+    "bihar-ds2: fixed": "berc-order-2026 67, berc-order-2026 74, berc-order-2026 64",
     "bihar-ds2: solar[0]": "berc-solar-2018 6",
     "bihar-ds2: solar[0].limits": "berc-solar-2018 4",
     "bihar-ds2: solar[0].year_end": "berc-solar-2018 6",

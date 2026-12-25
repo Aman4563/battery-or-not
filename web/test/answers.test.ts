@@ -51,6 +51,10 @@ test("both languages give the same answer to the letter", { timeout: 600_000 }, 
     for (const name of one.expect.depends_on) count(`on ${name}`);
     for (const turn of one.expect.turns) count(turn.shape);
     if (one.span.own) count("own");
+    if (one.results[0].cuts) count("cuts");
+    if (one.results[0].contract) count("contract");
+    if (one.expect.figures !== "depends" && one.expect.depends_on.includes("surcharge"))
+      count("near by the surcharge");
     if (/In between it may not/.test(one.expect.sentence)) count("fails in between");
     else if (/In between it may/.test(one.expect.sentence)) count("pays in between");
   }
@@ -60,6 +64,7 @@ test("both languages give the same answer to the letter", { timeout: 600_000 }, 
     assert.ok(seen[`on ${name}`]! >= 200, `too few on ${name}`);
   for (const name of ["on dispute", "on missing", "never", "below", "every", "own", "refused"])
     assert.ok(seen[name]! >= 50, `too few ${name}`);
-  for (const name of ["fails in between", "pays in between"])
+  for (const name of ["cuts", "contract"]) assert.ok(seen[name]! >= 500, `too few with ${name}`);
+  for (const name of ["fails in between", "pays in between", "near by the surcharge"])
     assert.ok(seen[name]! >= 5, `too few ${name}`);
 });

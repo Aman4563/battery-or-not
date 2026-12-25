@@ -5,6 +5,7 @@ import { by_zone, date_of, day_bounds, days_in, used, type Readings } from "./me
 import { ceil, ceil_of, check, floor_of, rounded_of, sum } from "./num.ts";
 import type {
   Cites,
+  FixedByDemand,
   GridSupport,
   Missing,
   NetBilling,
@@ -380,6 +381,14 @@ function unit_lines(
   return lines;
 }
 
+/** Whether a month with this draw pays the higher rate for demand above the contract. */
+export const above_contract = (peak_w: number, contract_w: number, charge: FixedByDemand): boolean =>
+  check(peak_w * 100) > check(contract_w * charge.excess_above_percent_of_contract);
+
+/** The smallest contract in whole kW that this draw is not above, in W. */
+export const fitting_contract = (peak_w: number, charge: FixedByDemand): number =>
+  ceil(check(peak_w * 100), 1000 * charge.excess_above_percent_of_contract) * 1000;
+
 function fixed_lines(total: number, readings: Readings, home: Home, tariff: Tariff): Line[] {
   const charge = tariff.fixed;
   if (charge.kind === "by_units") {
@@ -414,9 +423,7 @@ function fixed_lines(total: number, readings: Readings, home: Home, tariff: Tari
 
   const { contract_w: contract } = home;
   const peak = readings.peak_w;
-  // In W times 100, so that the share of the contract stays exact.
-  const scaled_peak = check(peak * 100);
-  if (scaled_peak > check(contract * charge.excess_above_percent_of_contract))
+  if (above_contract(peak, contract, charge))
     return [
       demand("Demand charge", ceil(contract, 1000), charge.per_kw),
       demand(
@@ -425,7 +432,8 @@ function fixed_lines(total: number, readings: Readings, home: Home, tariff: Tari
         charge.per_kw * charge.excess_multiplier,
       ),
     ];
-  const billed = Math.max(scaled_peak, check(contract * charge.least_percent_of_contract));
+  // In W times 100, so that the share of the contract stays exact.
+  const billed = Math.max(check(peak * 100), check(contract * charge.least_percent_of_contract));
   return [demand("Demand charge", ceil(billed, 100_000), charge.per_kw)];
 }
 

@@ -248,6 +248,8 @@ class FixedByDemand(Model):
     excess_above_percent_of_contract: int = Field(ge=100, le=300)
     excess_multiplier: int = Field(ge=1, le=10)
     """Demand above the contract is charged at this multiple once it passes the line above."""
+    max_kw_single_phase: int = Field(gt=0)
+    """The largest load that a single-phase supply is given for."""
     cite: Cites
 
 

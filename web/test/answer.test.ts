@@ -3,7 +3,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { answer, offer, Range, yearly_cost, type Option } from "../src/engine/answer.ts";
+import {
+  answer,
+  offer,
+  Range,
+  yearly_cost,
+  type Contract,
+  type Option,
+  type Results,
+} from "../src/engine/answer.ts";
 import type { Missing } from "../src/engine/tariff.ts";
 
 // Rs 20,000 to 30,000 a kWh, 10 to 15 years, far more cycles than are used, no interest.
@@ -27,14 +35,16 @@ const SURCHARGE: Missing = {
   only: null,
 };
 
+const TAX: Missing = { ...SURCHARGE, item: "A tax", plain: "a tax", highest: null };
+
 /** A battery that saves so many rupees as billed, and has so many units less on its bills. */
-function ask(rupees: number, units = 0, span = SPAN) {
+function results(rupees: number, units = 0): Results {
   const option = (saved: number, less: number): Option => ({
     cost: 3_000_000 - saved * 100,
     billed_wh: 5_000_000 - less * 1000,
     discharged_wh: 0,
   });
-  const one = {
+  return {
     reading: "one",
     without: { "do nothing": option(0, 0), "charge the car later": option(0, 0) },
     battery: [option(rupees, units)],
@@ -43,9 +53,13 @@ function ask(rupees: number, units = 0, span = SPAN) {
     disputed: false,
     rules: null,
     left_out: null,
+    cuts: false,
+    contract: null,
   };
-  return answer([one], span, CAPACITY);
 }
+
+const ask = (rupees: number, units = 0, span = SPAN, more: Partial<Results> = {}) =>
+  answer([{ ...results(rupees, units), ...more }], span, CAPACITY);
 
 const CAVEAT =
   " That leaves out installation and an inverter, and counts the whole stated size as usable.";
@@ -71,13 +85,13 @@ test("yes, no, and where it turns", () => {
   // Rs 9,000 a year for 10 years is Rs 18,000 for each kWh, and for 15 years Rs 27,000.
   const found = ask(9000);
   assert.deepEqual(found.turns, [
-    { years: 10, shape: "never", rupees: null },
-    { years: 15, shape: "below", rupees: 27_000 },
+    { years: 10, shape: "never", rupees: null, whole_rupees: null },
+    { years: 15, shape: "below", rupees: 27_000, whole_rupees: 135_000 },
   ]);
   assert.equal(
     found.sentence,
     "It depends. A 5 kWh battery pays at none of the prices we looked at if it lasts 10 years, and " +
-      "only below Rs 27,000 per kWh of its size if it lasts 15." +
+      "only below Rs 1,35,000 (Rs 27,000 per kWh of its size) if it lasts 15." +
       CAVEAT,
   );
 });
@@ -92,8 +106,8 @@ test("the surcharge and its duty are charged on the units", () => {
     ask(16_000, -400).sentence,
     "It depends on the fuel surcharge, which changes from month to month. Without it, a 5 kWh battery " +
       "can pay for itself here, at every price and lifetime we looked at. At Rs 2.00 a unit, the " +
-      "highest that we found in an official text, it pays only below Rs 30,000 per kWh of its size if " +
-      "it lasts 10 years, and can pay at every price we looked at if it lasts 15." +
+      "highest that we found in an official text, it pays only below Rs 1,50,000 (Rs 30,000 per kWh " +
+      "of its size) if it lasts 10 years, and can pay at every price we looked at if it lasts 15." +
       CAVEAT,
   );
 });
@@ -104,5 +118,89 @@ test("one offer says how long it would have to last", () => {
     ask(12_000, 0, offer(SPAN, 125_000, "5", 10)).sentence,
     "No. Over the 10 years of its warranty, this 5 kWh offer doesn't pay for itself here. It would " +
       "have to last 11 years.",
+  );
+});
+
+test("what counts on the surcharge names it", () => {
+  // Rs 9,000 a year as billed, and Rs 10,000 with Rs 2.50 on each of 400 units. Over 15 years that is
+  // Rs 27,000 for each kWh, or the whole Rs 30,000.
+  const turns = ask(9000, 400);
+  assert.deepEqual(turns.depends_on, ["surcharge", "price", "years"]);
+  assert.equal(
+    turns.sentence,
+    "It depends on the fuel surcharge, which changes from month to month. Without it, a 5 kWh battery " +
+      "pays at none of the prices we looked at if it lasts 10 years, and only below Rs 1,35,000 (Rs " +
+      "27,000 per kWh of its size) if it lasts 15. At Rs 2.00 a unit, the highest that we found in an " +
+      "official text, it pays at none of the prices we looked at if it lasts 10 years, and only below " +
+      "Rs 1,50,000 (Rs 30,000 per kWh of its size) if it lasts 15." +
+      CAVEAT,
+  );
+  // An offer of Rs 125,000 that saves Rs 8,000 a year lasts 16 years before it pays: 15.6 of them. At
+  // Rs 9,000 it would be 14. No bill here has the surcharge, so 16 is what holds.
+  assert.equal(
+    ask(8000, 400, offer(SPAN, 125_000, "5", 10)).sentence,
+    "No. Over the 10 years of its warranty, this 5 kWh offer doesn't pay for itself here. It would " +
+      "have to last 16 years.",
+  );
+});
+
+test("a near answer says how near it is as billed", () => {
+  // The least that it costs is Rs 6,666.67 a year: 1.33 times Rs 5,000, and 3.33 times Rs 2,000.
+  const missing = [TAX, SURCHARGE];
+  const billed = ask(5000, 0, SPAN, { missing });
+  assert.deepEqual(billed.depends_on, ["missing"]);
+  assert.equal(
+    billed.sentence,
+    "It depends on what isn't in this bill: a tax. As billed here, a 5 kWh battery doesn't pay, but " +
+      "it would only have to save more than 1.3 times as much.",
+  );
+  // Rs 2.50 on each of 1,200 units makes Rs 5,000 of Rs 2,000.
+  const lifted = ask(2000, 1200, SPAN, { missing });
+  assert.deepEqual(lifted.depends_on, ["surcharge", "missing"]);
+  assert.deepEqual(lifted.named, ["a tax", "the fuel surcharge"]);
+  assert.equal(
+    lifted.sentence,
+    "It depends on what isn't in this bill: a tax and the fuel surcharge. As billed here, a 5 kWh " +
+      "battery doesn't pay, and it would have to save more than 3.3 times as much. At a fuel " +
+      "surcharge of Rs 2.00 a unit, the highest that we found in an official text, it doesn't pay, " +
+      "but it would only have to save more than 1.3 times as much.",
+  );
+});
+
+test("a battery that can pay comes with what a home can't know", () => {
+  assert.equal(ask(6000).hindsight, null);
+  for (const rupees of [9000, 16_000])
+    assert.equal(
+      ask(rupees).hindsight,
+      "This is for the way to run the battery that turned out cheapest, picked once the year was " +
+        "over. A battery in your home can't do that, so it can save less.",
+    );
+});
+
+test("power cuts and a contract that fits have sentences of their own", () => {
+  const no =
+    "No. A 5 kWh battery doesn't pay for itself here, even at the lowest price and longest life we " +
+    "looked at.";
+  assert.equal(
+    ask(6000, 0, SPAN, { cuts: true }).sentence,
+    `${no} A battery can also carry you through power cuts while its charge lasts. We count what ` +
+      "that energy costs, and put no price on having light.",
+  );
+  const contract: Contract = {
+    own_w: 2000,
+    taken_w: 4000,
+    peak_w: 3401,
+    before: 13_312_000,
+    after: 13_120_000,
+    car_moved: false,
+  };
+  const words = (car: string): string =>
+    `${no} Your contract is for 2 kW and you use up to 3.5${car}. One for 4 kW ends the double ` +
+    "charge and saves Rs 1,920 a year: without a battery you would pay Rs 1,31,200 and not Rs " +
+    "1,33,120. We compared the battery on that contract.";
+  assert.equal(ask(6000, 0, SPAN, { contract }).sentence, words(""));
+  assert.equal(
+    ask(6000, 0, SPAN, { contract: { ...contract, car_moved: true } }).sentence,
+    words(", even if the car is charged at another time"),
   );
 });

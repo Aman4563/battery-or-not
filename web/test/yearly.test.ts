@@ -36,6 +36,7 @@ test("both languages work out the same year", { timeout: 900_000 }, async () => 
   const readings = new Set<string>();
   const refused = new Set<string>();
   const runs = new Map<number, number>();
+  let [cuts, contracts] = [0, 0];
   let line = 0;
   for await (const one of cases("yearly_cases.py")) {
     line += 1;
@@ -54,6 +55,8 @@ test("both languages work out the same year", { timeout: 900_000 }, async () => 
     homes.set(key, (homes.get(key) ?? 0) + 1);
     for (const index of one.runs) runs.set(index, (runs.get(index) ?? 0) + 1);
     for (const result of one.expect.results) readings.add(`${one.tariff} ${result.reading}`);
+    if (one.expect.results[0].cuts) cuts += 1;
+    if (one.expect.results[0].contract) contracts += 1;
   }
   assert.ok([...homes.values()].reduce((a, b) => a + b, 0) >= 200, "too few homes");
   assert.equal(homes.size, 9, "not every tariff and scheme");
@@ -61,4 +64,6 @@ test("both languages work out the same year", { timeout: 900_000 }, async () => 
   assert.equal(readings.size, 19, "not every reading");
   assert.equal(runs.size, RUNS.length, "not every run");
   assert.ok(refused.size >= 6, "too few refusals");
+  assert.ok(cuts >= 20, "too few homes with power cuts");
+  assert.ok(contracts >= 10, "too few homes on a bigger contract");
 });

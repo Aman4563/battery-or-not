@@ -43,13 +43,14 @@ WITH = [index for index, rule in enumerate(RUNS) if rule.battery]
 
 
 def told(results: tuple[Results, ...]) -> list[Case]:
-    names = ("reading", "scheme", "disputed", "rules", "left_out")
+    names = ("reading", "scheme", "disputed", "rules", "left_out", "cuts")
     return [
         {name: getattr(one, name) for name in names}
         | {
             "without": {name: asdict(option) for name, option in one.without.items()},
             "battery": [asdict(run) for run in one.battery],
             "missing": [gap.item for gap in one.missing],
+            "contract": one.contract and asdict(one.contract),
         }
         for one in results
     ]
@@ -84,6 +85,10 @@ def one_home(index: int) -> str:
     tariff_id, scheme = SCHEMES[index % len(SCHEMES)]
     while True:
         home = random_home(tariff_id, scheme, rng)
+        if tariff_id == "bihar-ds2" and index % 2:
+            # A contract that many homes are above, so that a bigger one can be cheaper.
+            small = rng.choice((1500, 2000, 3000, 4000))
+            home = replace(home, contract_w=small, solar_w=min(home.solar_w, small))
         if isinstance(outcome(lambda: ways(home, load(tariff_id), APRIL.date())), tuple):  # noqa: B023
             break
     lengths = (15,) if index % 40 == 39 else (30,) if index % 10 == 9 else (60,)
@@ -124,11 +129,13 @@ def main() -> None:
     homes = int(sys.argv[1]) if len(sys.argv) > 1 else HOMES
     listed = [{"rule": plain(rule), "name": name_of(rule)} for rule in RUNS]
     print(json.dumps({"kind": "runs", "expect": listed}))
-    for refused in refused_cases():
-        print(json.dumps(refused, separators=(",", ":")))
     workers = os.cpu_count() if os.environ.get("CI") else 1
     with ProcessPoolExecutor(workers) as pool:
-        for line in pool.map(one_home, range(homes)):
+        # The homes are begun at once, while this process works out the refusals.
+        lines = pool.map(one_home, range(homes))
+        for refused in refused_cases():
+            print(json.dumps(refused, separators=(",", ":")))
+        for line in lines:
             print(line)
 
 

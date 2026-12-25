@@ -23,6 +23,11 @@ export type Decider =
 
 /** Wh times a rate, divided by this, is paise. */
 const WH_RATE = 100_000;
+/**
+ * How large the margin has to be for an answer to stand while a rule is in dispute, or while the
+ * bill leaves out an item whose size isn't known.
+ */
+const ENOUGH = 2;
 /** The least that moving the car's charge has to save in a year, in paise, to be named. */
 const CAR_NAMED = 50_000;
 /** Rupees for each kWh. Outside these, an offer is not what a battery costs. */
@@ -107,6 +112,23 @@ export type Option = {
   discharged_wh: number;
 };
 
+/**
+ * A contract for more demand, which costs the home less than its own does. It ends the charge for
+ * what is drawn above the contract, and every option is billed on it.
+ */
+export type Contract = {
+  own_w: number;
+  taken_w: number;
+  /** The year's highest draw of the home without a battery, run in its cheapest way. */
+  peak_w: number;
+  /** That home's bills of the year on its own contract, in paise. */
+  before: number;
+  /** The same on the contract that is taken. */
+  after: number;
+  /** Whether that way charges the car at another time than now. */
+  car_moved: boolean;
+};
+
 /** Every option under one way to read the rules. */
 export type Results = {
   reading: string;
@@ -123,6 +145,13 @@ export type Results = {
   rules: string | null;
   /** A way of these rules that isn't worked out, as a whole sentence. */
   left_out: string | null;
+  /**
+   * Whether the year has power cuts. A battery then gives energy that is paid for and saves nothing
+   * on the bill.
+   */
+  cuts: boolean;
+  /** The contract that all of this is billed on, if it isn't the home's own. */
+  contract: Contract | null;
 };
 
 /** Where the answer turns with the price, for a battery that lasts this many years. */
@@ -132,6 +161,8 @@ export type Turn = {
   shape: Shape;
   /** Rupees for each kWh, rounded up to the next hundred. */
   rupees: number | null;
+  /** That times the size, rounded up in the same way: the price of the whole battery. */
+  whole_rupees: number | null;
 };
 
 /** A fraction in its lowest terms. */
@@ -144,17 +175,29 @@ export type Answer = {
   depends_on: Decider[];
   /**
    * For a "no", how many times as much the battery would have to save to pay. For a "yes", how many
-   * times smaller the saving could be. Taken where the range is closest.
+   * times smaller the saving could be. Taken where the range and the surcharge are closest, while
+   * the sentence tells it as billed.
    */
   margin: Margin | null;
-  /** For the surcharge and the reading that are kindest to the battery. */
+  /** For the bill as it is, under the reading that is kindest to the battery. */
   turns: Turn[];
+  /** The same at the highest surcharge. Empty if the sentence doesn't name the surcharge. */
+  turns_at_highest: Turn[];
   /** All that the bill leaves out and could change the answer, for a page to list. */
   missing: string[];
   /** Those of them that the sentence names, because they could turn it. */
   named: string[];
+  /** What to show beside "can pay", as whole sentences. Null where the battery doesn't pay. */
+  hindsight: string | null;
   sentence: string;
 };
+
+const HINDSIGHT =
+  "This is for the way to run the battery that turned out cheapest, picked once the year was " +
+  "over. A battery in your home can't do that, so it can save less.";
+const CUTS =
+  "A battery can also carry you through power cuts while its charge lasts. We count what that " +
+  "energy costs, and put no price on having light.";
 
 /**
  * What the battery costs in one year, in whole paise: its price spread over its life as an annuity.
@@ -218,6 +261,8 @@ type View = readonly Runs[];
 type Point = readonly [number, number, number, number];
 /** `Math.max` or `Math.min`. */
 type Choose = (...values: number[]) => number;
+/** What the figures say at one surcharge, and where they turn. */
+type Shown = readonly [Verdict, Turn[]];
 
 /** Whether a battery pays: at a price and lifetime, one of its runs saves more than it costs. */
 export function answer(
@@ -226,7 +271,8 @@ export function answer(
   capacity_wh: number,
   simulated: readonly string[] = [],
 ): Answer {
-  const most = check_results(results, capacity_wh);
+  const fuel = check_results(results, capacity_wh);
+  const most = fuel?.highest ?? null;
   if (span.capacity_wh !== null && span.capacity_wh !== capacity_wh)
     throw new Error("the offer is for another size than the one that was run");
 
@@ -244,9 +290,6 @@ export function answer(
     figures = "yes";
     margin = spare(unkind, span, capacity_wh);
   }
-  // The ends disagree, or they agree and an option that is cheaper in between may turn it.
-  const turned =
-    figures === "depends" && (new Set(at_ends).size > 1 || !at_ends.includes("depends"));
 
   const gaps = results.flatMap((one) => one.missing.filter((gap) => gap.plain));
   const names = (listed: readonly Missing[]): string[] => [...new Set(listed.map((g) => g.plain!))];
@@ -256,43 +299,52 @@ export function answer(
   const disputed =
     results.some((one) => one.disputed) && new Set(results.map((one) => one.scheme)).size === 1;
 
+  // What is said without a word on the surcharge has to hold for the bill as it is.
+  let by_surcharge = false;
   let depends_on: Decider[] = [];
   let named: string[] = [];
-  let turns: Turn[] = [];
+  let shown: Shown[] = [["no", []]];
   let other: Turn[] = [];
+  let near: (Margin | null)[] = [];
   if (figures === "depends") {
+    shown = ends.map((view, i): Shown => [
+      at_ends[i]!,
+      span.own ? [] : turns_of(view, span, capacity_wh, Math.max),
+    ]);
+    // The ends disagree, or they agree and an option that is cheaper in between may turn it.
+    by_surcharge = !same(shown[0], shown.at(-1)) || !at_ends.includes("depends");
+    const told = ends.slice(0, by_surcharge ? 2 : 1);
     const found = new Set(
-      ends.flatMap((view, i) => (at_ends[i] === "depends" ? deciders(view, span, capacity_wh) : [])),
+      told.flatMap((view, i) => (at_ends[i] === "depends" ? deciders(view, span, capacity_wh) : [])),
     );
-    depends_on = [...(turned ? (["surcharge"] as const) : []), ...DECIDERS.filter((d) => found.has(d))];
+    depends_on = DECIDERS.filter((name) => found.has(name));
     // There is no margin to keep here.
     named = unknown;
-    if (!span.own) {
-      turns = turns_of(kind, ends, span, capacity_wh, Math.max);
-      if (depends_on.includes("reading"))
-        other = turns_of(kind, ends, span, capacity_wh, Math.min);
-    }
-  } else if (margin && margin.top < 2 * margin.bottom) {
-    // The margin of 2 that an answer needs while something about it is unknown.
-    named = unknown;
-    depends_on = [
-      ...(disputed ? (["dispute"] as const) : []),
-      ...(named.length ? (["missing"] as const) : []),
-    ];
+    if (found.has("reading") && !span.own)
+      other = turns_of(ends[0]!, span, capacity_wh, Math.min);
+  } else if (margin && !stands(margin) && (disputed || unknown.length)) {
+    const measure = figures === "yes" ? spare : short_by;
+    near = ends.map((view) => measure(view, span, capacity_wh));
+    // If the bill as it is keeps the margin, only the surcharge brings the other answer close.
+    by_surcharge = stands(near[0]!);
+    const close = new Set([...unknown, ...(by_surcharge && fuel ? [fuel.plain] : [])]);
+    named = missing.filter((name) => close.has(name));
+    if (disputed) depends_on.push("dispute");
+    if (named.length) depends_on.push("missing");
   }
+  if (by_surcharge) depends_on.unshift("surcharge");
+  const turns = shown[0]![1];
 
   const verdict: Verdict = depends_on.length ? "depends" : figures;
   const car = moving_the_car(results, surcharges);
+  const lasts = span.own && figures === "no" ? [lasting(ends[0]!, span, capacity_wh)] : [];
   const rules = [...new Set(results.flatMap((one) => (one.rules ? [one.rules] : [])))];
   // Where the rules are named, a dispute about them is said there and not twice.
   const aside = disputed && !rules.length;
   const said: string[] = [];
   if (figures === "depends") {
-    if (turned && most) {
-      const shown = ends.map(
-        (view, i) => [at_ends[i]!, turns_of(view, [view], span, capacity_wh, Math.max)] as const,
-      );
-      said.push(...by_surcharge(span, capacity_wh, depends_on, most, shown));
+    if (by_surcharge && most) {
+      said.push(...with_and_without(span, capacity_wh, depends_on, most, shown));
     } else {
       said.push(...turning(span, capacity_wh, depends_on, turns, other));
     }
@@ -302,21 +354,25 @@ export function answer(
   } else if (verdict === "depends") {
     const what = depends_on.includes("dispute") ? ["on solar rules that are in dispute"] : [];
     if (named.length) what.push(`on what isn't in this bill: ${listed(named)}`);
-    // The bill has no surcharge, so how close a "yes" is as billed is measured without one.
-    const here = figures === "yes" ? spare(ends[0]!, span, capacity_wh) : null;
-    const near = close(span, capacity_wh, figures, here ?? margin!);
-    said.push(`It depends ${what.join(" and ")}. As billed here, ${near}`);
+    const here = how_close(span, figures, near[0]!, subject_of(span, capacity_wh));
+    said.push(`It depends ${what.join(" and ")}. As billed here, ${here}`, ...lasts);
+    if (by_surcharge && most) {
+      const there = how_close(span, figures, near.at(-1)!, "it");
+      said.push(`At a fuel surcharge of ${highest_of(most)} ${there}`);
+    }
   } else {
     said.push(plain(span, capacity_wh, figures));
     if (aside) said.push("The solar rules used here are in dispute.");
+    said.push(...lasts);
   }
-  if (span.own && figures === "no") said.push(lasting(kind, span, capacity_wh));
   if (figures !== "no")
     said.push(
       span.own
         ? "That takes its price as the whole cost, and all of its stated size as usable."
         : "That leaves out installation and an inverter, and counts the whole stated size as usable.",
     );
+  if (results[0]!.cuts) said.push(CUTS);
+  said.push(...on_contract(results.flatMap((one) => one.contract ?? [])));
   if (car >= CAR_NAMED) {
     const rupees = grouped(floor_div(car, 10_000) * 100);
     said.push(
@@ -331,16 +387,33 @@ export function answer(
   let sentence = said.join(" ");
   if (simulated.length)
     sentence = `With simulated ${simulated.join(" and ")}: ${sentence[0]!.toLowerCase()}${sentence.slice(1)}`;
-  return { verdict, figures, depends_on, margin, turns, missing, named, sentence };
+  return {
+    verdict,
+    figures,
+    depends_on,
+    margin,
+    turns,
+    turns_at_highest: by_surcharge ? shown.at(-1)![1] : [],
+    missing,
+    named,
+    hindsight: figures === "no" ? null : HINDSIGHT,
+    sentence,
+  };
 }
 
-/** Refuse what can't be compared, and give the highest surcharge that all of it is under. */
-function check_results(results: readonly Results[], capacity_wh: number): Highest | null {
+/** Whether the figures keep their margin. Null means that nothing brings the other answer close. */
+const stands = (margin: Margin | null): boolean =>
+  margin === null || margin.top >= ENOUGH * margin.bottom;
+
+/** Refuse what can't be compared, and give the surcharge that all of it is under. */
+function check_results(results: readonly Results[], capacity_wh: number): Missing | null {
   if (!results.length) throw new Error("there are no results");
   if (check(capacity_wh) <= 0) throw new Error("a battery needs a capacity");
-  const rates = results.map((one) => one.missing.flatMap((gap) => gap.highest ?? []));
-  const words = (highest: readonly Highest[]): string =>
-    JSON.stringify(highest.map((h) => [h.rate, h.duty, h.when, h.cite]));
+  const fuels = results.map((one) => one.missing.filter((gap) => gap.highest));
+  const words = (fuel: readonly Missing[]): string =>
+    JSON.stringify(fuel.map(({ highest: h }) => [h!.rate, h!.duty, h!.when, h!.cite]));
+  const terms = ({ cuts, contract }: Results): string =>
+    JSON.stringify([cuts, contract && [contract.own_w, contract.taken_w]]);
   const options = (one: Results): string => JSON.stringify(Object.keys(one.without).sort());
   results.forEach((one, i) => {
     if (options(one) !== options(results[0]!))
@@ -350,10 +423,12 @@ function check_results(results: readonly Results[], capacity_wh: number): Highes
     if (Object.values(one.without).some((option) => option.discharged_wh))
       throw new Error("an option without a battery can't have energy from one");
     if (!one.battery.length) throw new Error("no run with a battery");
-    if (words(rates[i]!) !== words(rates[0]!) || rates[i]!.length > 1)
+    if (words(fuels[i]!) !== words(fuels[0]!) || fuels[i]!.length > 1)
       throw new Error("every reading needs the same highest rate, and only one");
+    if (terms(one) !== terms(results[0]!))
+      throw new Error("every reading needs the same power cuts and the same contract");
   });
-  return rates[0]![0] ?? null;
+  return fuels[0]![0] ?? null;
 }
 
 const cost_at = (option: Option, surcharge: number): number =>
@@ -661,25 +736,19 @@ function deciders(view: View, span: Range, capacity_wh: number): Decider[] {
 
 /**
  * At both ends of the lifetime, the price below which a battery can pay: for the kindest reading
- * where `pick` is max, and for the least kind where it is min. No surcharge lets it pay at that
- * price. "Every" is said only if it pays so at one of the ends.
+ * where `pick` is max, and for the least kind where it is min.
  */
-function turns_of(
-  kind: View,
-  ends: readonly View[],
-  span: Range,
-  capacity_wh: number,
-  pick: Choose,
-): Turn[] {
+function turns_of(view: View, span: Range, capacity_wh: number, pick: Choose): Turn[] {
   const [low, high] = span.price;
   return [...new Set(span.years)].map((years): Turn => {
     const at = (runs: Runs): number =>
       cut(runs, span, capacity_wh, years, span.cycles[1], span.interest[0]);
-    const price = pick(...kind.map(at));
-    const reached = pick(...kind.map((_, n) => Math.max(...ends.map((view) => at(view[n]!)))));
-    if (price <= low) return { years, shape: "never", rupees: null };
-    if (reached > high) return { years, shape: "every", rupees: null };
-    return { years, shape: "below", rupees: ceil(price, 10_000) * 100 };
+    const price = pick(...view.map(at));
+    if (price <= low) return { years, shape: "never", rupees: null, whole_rupees: null };
+    if (price > high) return { years, shape: "every", rupees: null, whole_rupees: null };
+    const rupees = ceil(price, 10_000) * 100;
+    const whole_rupees = ceil(rupees * capacity_wh, 100_000) * 100;
+    return { years, shape: "below", rupees, whole_rupees };
   });
 }
 
@@ -721,8 +790,8 @@ function lasting(view: View, span: Range, capacity_wh: number): string {
 
 const start = (words: string): string => words[0]!.toUpperCase() + words.slice(1);
 
-/** A whole number with a comma between each three digits, as Python writes it. */
-const grouped = (value: number): string => String(value).replace(/\B(?=(\d{3})+$)/g, ",");
+/** A whole number with commas as in India: 1,20,000. */
+const grouped = (value: number): string => String(value).replace(/\B(?=(\d\d)*\d{3}$)/g, ",");
 
 /** A whole number of hundredths or thousandths, as a decimal without zeros at its end. */
 function decimal(value: number, places: number): string {
@@ -783,20 +852,23 @@ function there(span: Range, figures: Verdict, turns: readonly Turn[], subject: s
   return clauses(turns, span.longest_assumed ? span.years[1] : null, subject);
 }
 
+const highest_of = (most: Highest): string =>
+  `Rs ${rupees_of(most.rate)} a unit, the highest that we found in an official text,`;
+
 /** What holds without the surcharge, and what at the highest one. */
-function by_surcharge(
+function with_and_without(
   span: Range,
   capacity_wh: number,
   depends_on: readonly Decider[],
   most: Highest,
-  shown: readonly (readonly [Verdict, readonly Turn[]])[],
+  shown: readonly Shown[],
 ): string[] {
   const said = ["It depends on the fuel surcharge, which changes from month to month."];
   const subject = subject_of(span, capacity_wh);
-  const at_most = `at Rs ${rupees_of(most.rate)} a unit, the highest that we found in an official text,`;
+  const at_most = `at ${highest_of(most)}`;
   const [first, before] = shown[0]!;
   const [last, after] = shown[1]!;
-  if (first === last) {
+  if (same(shown[0], shown[1])) {
     said.push(`Without it and ${at_most} ${there(span, first, before, subject)}`);
     said.push(first === "no" ? "In between it may." : "In between it may not.");
     return said;
@@ -811,20 +883,22 @@ function by_surcharge(
   return said;
 }
 
-/** How near the figures are to the other answer. */
-function close(span: Range, capacity_wh: number, figures: Verdict, margin: Margin): string {
-  const subject = subject_of(span, capacity_wh);
+/** How near the figures are to the other answer, at one surcharge. */
+function how_close(span: Range, figures: Verdict, margin: Margin | null, subject: string): string {
   const over = span.own ? ` over the ${years_of(span.years[0])} of its warranty` : "";
-  const { top, bottom } = margin;
   if (figures === "yes") {
+    if (!margin) return `${subject} can pay${over}, whatever it saves.`;
     // The smallest whole percent less at which it no longer pays.
-    const under = ceil(100 * (top - bottom), top);
+    const under = ceil(100 * (margin.top - margin.bottom), margin.top);
     return `${subject} can pay${over}, but not if it saved ${under}% less.`;
   }
+  if (!margin) return `${subject} saves nothing.`;
+  const { top, bottom } = margin;
   const more =
     check(10 * top) >= check(11 * bottom) ? `more than ${times(margin)} as much` : "a little more";
   const it = span.own ? "the battery" : "it";
-  return `${subject} doesn't pay${over}, but ${it} would only have to save ${more}.`;
+  const would = stands(margin) ? `and ${it} would have` : `but ${it} would only have`;
+  return `${subject} doesn't pay${over}, ${would} to save ${more}.`;
 }
 
 /** Rounded down, so that "more than" stays true. */
@@ -848,8 +922,7 @@ function others_of(depends_on: readonly Decider[]): string[] {
   return words.flatMap(([name, said]) => (depends_on.includes(name) ? [said] : []));
 }
 
-const same = (a: readonly Turn[], b: readonly Turn[]): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 function turning(
   span: Range,
@@ -899,14 +972,10 @@ function clauses(turns: readonly Turn[], assumed: number | null, subject: string
     const before = index ? turns[0]!.shape : null;
     const who = index ? "" : `${subject} `;
     if (turn.shape === "below") {
-      const rupees = grouped(turn.rupees!);
-      if (before === "below") {
-        said.push(`below Rs ${rupees} ${lasts}`);
-        return;
-      }
-      const unit = priced ? "" : " per kWh of its size";
+      const each = `Rs ${grouped(turn.rupees!)} per kWh${priced ? "" : " of its size"}`;
       priced = true;
-      said.push(`${who}${index ? "only below" : "pays only below"} Rs ${rupees}${unit} ${lasts}`);
+      const only = before === "below" ? "" : index ? "only " : "pays only ";
+      said.push(`${who}${only}below Rs ${grouped(turn.whole_rupees!)} (${each}) ${lasts}`);
     } else if (turn.shape === "every") {
       said.push(`${who}can pay at every price we looked at ${lasts}`);
     } else if (before === "never") {
@@ -916,6 +985,27 @@ function clauses(turns: readonly Turn[], assumed: number | null, subject: string
     }
   });
   return `${said.join(", and ")}.`;
+}
+
+/** What the contract that fits saves without a battery. */
+function on_contract(found: readonly Contract[]): string[] {
+  if (!found.length) return [];
+  const before = found.map((one) => rounded(one.before, 100));
+  const after = found.map((one) => rounded(one.after, 100));
+  const saves = new Set(before.map((old, i) => old - after[i]!));
+  const pay = (rupees: readonly number[]): string =>
+    `Rs ${[...new Set([Math.min(...rupees), Math.max(...rupees)])].map(grouped).join(" to ")}`;
+  const { own_w, taken_w } = found[0]!;
+  const most = found.reduce((a, b) => (b.peak_w > a.peak_w ? b : a));
+  const draw = decimal(ceil(most.peak_w, 100), 1);
+  const car = most.car_moved ? ", even if the car is charged at another time" : "";
+  const least = saves.size > 1 ? "at least " : "";
+  return [
+    `Your contract is for ${decimal(own_w, 3)} kW and you use up to ${draw}${car}. One for ` +
+      `${decimal(taken_w, 3)} kW ends the double charge and saves ${least}Rs ` +
+      `${grouped(Math.min(...saves))} a year: without a battery you would pay ${pay(after)} and ` +
+      `not ${pay(before)}. We compared the battery on that contract.`,
+  ];
 }
 
 function listed(words: readonly string[]): string {

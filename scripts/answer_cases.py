@@ -17,7 +17,16 @@ from typing import Any
 
 from engine_cases import Case, outcome
 
-from batteryornot.answer import OFFER_YEARS, Answer, Option, Range, Results, answer, yearly_cost
+from batteryornot.answer import (
+    OFFER_YEARS,
+    Answer,
+    Contract,
+    Option,
+    Range,
+    Results,
+    answer,
+    yearly_cost,
+)
 from batteryornot.offers import FILE, read_offers
 from batteryornot.tariff import Highest, Missing, load, tariff_ids
 
@@ -83,6 +92,21 @@ def random_gaps(rng: random.Random) -> tuple[Missing, ...]:
     return tuple(found)
 
 
+def random_contracts(rng: random.Random, count: int) -> list[Contract | None]:
+    """A bigger contract for every reading, or for none. What it saves is often the same for all."""
+    if rng.random() < 0.7:
+        return [None] * count
+    own, taken = rng.choice((2000, 2500, 3000, 1)), rng.choice((3000, 4000, 13_000))
+    before, saved = rng.randrange(10**8), rng.randrange(1, 10**6)
+    found: list[Contract | None] = []
+    for _ in range(count):
+        more = rng.choice((0, 0, rng.randrange(-200, 10**6)))
+        now = before + more
+        peak, after = rng.randrange(own, taken * 2), now - saved - rng.choice((0, 0, more))
+        found.append(Contract(own, taken, peak, now, after, rng.random() < 0.5))
+    return found
+
+
 def random_results(rng: random.Random, span: Range, capacity_wh: int) -> list[Results]:
     base = rng.randrange(1_000_000, 20_000_000)
     names = OPTIONS[: rng.randint(2, len(OPTIONS))]
@@ -104,6 +128,7 @@ def random_results(rng: random.Random, span: Range, capacity_wh: int) -> list[Re
     schemes = [rng.choice(("a", "b")) if rng.random() < 0.3 else "a" for _ in range(count)]
     note = rng.choice((None, None, "Not worked out: another way to sell."))
     disputed = rng.random() < 0.3
+    cuts, contracts = rng.random() < 0.3, random_contracts(rng, count)
     found = []
     for n in range(count):
         without = {
@@ -154,6 +179,8 @@ def random_results(rng: random.Random, span: Range, capacity_wh: int) -> list[Re
                 disputed,
                 rules if rng.random() < 0.7 else None,
                 note,
+                cuts,
+                contracts[n],
             )
         )
     return found
@@ -161,8 +188,9 @@ def random_results(rng: random.Random, span: Range, capacity_wh: int) -> list[Re
 
 def results_json(one: Results) -> Case:
     gaps = [gap.model_dump(mode="json") for gap in one.missing]
-    return {name: getattr(one, name) for name in ("reading", "scheme", "disputed", "rules")} | {
-        "left_out": one.left_out,
+    names = ("reading", "scheme", "disputed", "rules", "left_out", "cuts")
+    return {name: getattr(one, name) for name in names} | {
+        "contract": one.contract and asdict(one.contract),
         "without": {name: asdict(option) for name, option in one.without.items()},
         "battery": [asdict(run) for run in one.battery],
         "missing": gaps,
@@ -184,6 +212,8 @@ def answer_chunk(seed: int) -> list[str]:
                     replace(results[-1], battery=()),
                     replace(results[-1], without={"do nothing": Option(1, 1)}),
                     replace(results[-1], missing=()),
+                    replace(results[-1], cuts=not results[-1].cuts),
+                    replace(results[-1], contract=Contract(4000, 5000, 4201, 2, 1, False)),
                 )
             )
         simulated = rng.choice(((), (), ("household use",), ("household use", "car sessions")))

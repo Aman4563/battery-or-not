@@ -16,7 +16,10 @@ same answer there, to the letter. It is not financial advice.
   that stays idle saves nothing and still costs its price.
 - **Which run.** Every run of the list below counts, and at each price and life the one that is kindest to
   the battery is taken. The cheapest option without a battery is taken too. Changing when the car charges
-  is one of them.
+  is one of them. In Bihar a [bigger contract](#the-contract-that-fits) can be another.
+- **Power cuts.** What a battery gives in a cut was paid for when it was filled, and it takes nothing off
+  a bill. So it is counted as a cost, and having light is given no price. If the year has cuts, the
+  sentence says so.
 
 A battery pays if it saves more than it costs. A tie does not pay, unless the battery costs nothing.
 
@@ -28,17 +31,17 @@ out under every [reading of the solar rules](method.md), for each of these:
 
 **Without a battery,** 9 runs: doing nothing. The car waits from 17:00 to 22:00, 23:00, midnight or 2:00.
 It charges evenly until it leaves. It waits until 23:00, and the home's draw from the grid is held under
-2, 3 or 4 kW.
+2, 3 or 4 kW. The car charges at up to 3.3 kW, as from a socket for 15 A.
 
-**With a battery,** 32 runs of the [simple rules](simulator.md):
+**With a battery,** 33 runs of the [simple rules](simulator.md):
 
 | Rule | Settings | Runs |
 |---|---|---|
 | Store spare sun | The car charges at once, waits until 22:00, 23:00 or midnight, or charges evenly | 5 |
-| Save the battery for the evening | The four sets of hours below. Bihar's also with the draw held under 2, 3 or 4 kW | 7 |
-| Export in the evening | The four sets of hours | 4 |
-| Fill from the grid when cheap | The four sets of hours. Bihar's also with the draw held under 2, 3 or 4 kW. Those of Kerala's solar rules also filled to 50% or 25%, to leave room for the sun. Those of Kerala's prices also only while the month is on its way to more than 250 units | 10 |
-| Fill when cheap, export at peak | The four sets of hours | 4 |
+| Save the battery for the evening | The first four sets of hours below. Bihar's also with the draw held under 2, 3 or 4 kW | 7 |
+| Export in the evening | The first four sets of hours | 4 |
+| Fill from the grid when cheap | All five sets of hours. Bihar's first set also with the draw held under 2, 3 or 4 kW. Those of Kerala's solar rules also filled to 50% or 25%, to leave room for the sun. Those of Kerala's prices also only while the month is on its way to more than 250 units | 11 |
+| Fill when cheap, export at peak | The first four sets of hours | 4 |
 | Watch the month's units | Both sets of hours of Kerala, for 250 units taken less units sent | 2 |
 
 | Hours of | The battery serves | It fills from the grid | The car waits until |
@@ -47,17 +50,47 @@ It charges evenly until it leaves. It waits until 23:00, and the home's draw fro
 | Kerala's 2025 solar rules | 18:00 to midnight | 6:00 to 18:00 | midnight |
 | Bihar | 17:00 to 23:00 | 9:00 to 17:00 | 23:00 |
 | Maharashtra | 17:00 to 6:00 | 9:00 to 17:00 | It does not wait |
+| Bihar, until the battery is empty | 17:00 to 9:00 | 9:00 to 17:00 | 23:00 |
 
-The list was chosen from the tariff files, before any result was seen: from the hours at which a price or
-a solar rule changes, Bihar's charge on the highest draw of the month, and Kerala's limit of 250 units a
-month. No tariff here is cheapest at night, so no run fills the battery then. Every way to charge the car
-that goes with a battery is also in the list without one, so the battery gets no credit for what the car
-does alone. Every home goes through the whole list, whatever its state. Without a solar scheme, the rules
-that sell to the grid are left out.
+The list was chosen from the tariff files: from the hours at which a price or a solar rule changes,
+Bihar's charge on the highest draw of the month, and Kerala's limit of 250 units a month. It was fixed
+before any result of a real home was seen. Bihar's last set was added after a check on made-up homes: its
+night costs less than its evening and more than its day. No tariff here is cheapest at night, so no run
+fills the battery then. Every way to charge the car that goes with a battery is also in the list without
+one, so the battery gets no credit for what the car does alone. Every home goes through the whole list,
+whatever its state. Without a solar scheme, the rules that sell to the grid are left out.
 
 **Beside a "yes":** the run is picked after the year is known, and a battery in a home can't do that. So a
-"yes" says that a battery can pay, if it is run in the way that suited that year. **Beside a "no":** it is
-about these runs. Another way to run the battery could save more.
+"yes" says that a battery can pay, if it is run in the way that suited that year. The answer holds a text
+on this for a page to show beside "can pay". **Beside a "no":** it is about these runs. Another way to run
+the battery could save more.
+
+## The contract that fits
+
+Bihar charges homes for demand: Rs 80 a month for each kW, and part of a kW counts as a whole one. If a
+month draws more than 105% of the contract, all that is above the contract costs twice as much. Both are
+in the [order for 2026-27](https://sbpdcl.co.in/Tariff_Regulation_PDF/388/K.%204420/TARIFF%20SCHEDULE.PDF),
+on pages 67 and 74 of the file. A battery can end that second charge. So can a bigger contract, for a
+small fee. So the contract comes before the battery:
+
+1. We take the home without a battery, run in the cheapest way of the list. Its car may wait, or charge
+   slowly.
+2. If it still pays the second charge in some month, we look at one more contract: the smallest whole kW
+   that ends this charge all year.
+3. If the home without a battery is cheaper on it, every run is billed on that contract, with a battery and
+   without one. The sentence says so, and gives both yearly bills.
+
+This leaves out:
+
+- **The fee,** Rs 75 for an application on one phase and Rs 200 on three (page 94), and a deposit. Homes
+  whose meter is not prepaid pay a security deposit (page 97), so a bigger contract may need a bigger one.
+  We found no amount for it.
+- **Other contracts.** One in between can cost less still. A battery that would allow a smaller contract
+  gets no credit for that.
+- **More phases.** One phase is given for up to 7 kW (page 64). A home on one phase that needs more is
+  billed on its own contract, and there a battery does get credit for ending the second charge.
+- **Short peaks.** The draw is the highest average over one step, an hour or half an hour. A meter can
+  show more.
 
 ## The range
 
@@ -78,8 +111,8 @@ types the terms and the page shows no date. They claim 1 and 10 years, and 2,000
 
 Two things favour the battery. The price is for the battery alone, as no offer names installation or an
 inverter as included. And all of the nominal capacity is taken as usable: no seller states a usable
-capacity, though some claim their cycles at 80% or 90% of it. So for this range a "no" is safe, and a
-sentence that says a battery can pay names both.
+capacity, though some claim their cycles at 80% or 90% of it. A sentence that says a battery can pay names
+both.
 
 The size is the one that was run, and every sentence names it. Another size can give another answer.
 
@@ -103,7 +136,8 @@ such as the lowest price with the longest life.
 
 **The margin** is taken where the range is closest to the other answer. For a "no" it is how many times
 as much the battery would have to save to pay. For a "yes" it is how many times smaller the saving could
-be. A battery that saves nothing has no margin to give, and its "no" stands.
+be. A battery that saves nothing has no margin to give, and its "no" stands. The sentence tells the margin
+of the bill as it is.
 
 **Unknown** means that the bill leaves out something that could change the answer, or that the solar
 rules are in dispute and only one set of them could be run, as for net billing in Kerala. Both need a
@@ -116,10 +150,11 @@ the answer. The others belong in the list beside it.
 the interest rate and the way the solar rules are read. These are checked at each whole year of the range.
 
 Where the price decides, the sentence gives turning points at the shortest and the longest lifetime: the
-price below which a battery can pay. They are for the most cycles, the least interest and the reading
-kindest to a battery, so "only below" holds for all the others. Where readings differ, the points for
-the one that helps a battery least follow. Where a turning point is above the highest price looked at, the
-sentence says that the battery can pay at every price looked at.
+price below which a battery can pay, for the whole battery and for each kWh of its size, both rounded up to
+the next hundred rupees. They are for the bill as it is, the most cycles, the least interest and the
+reading kindest to a battery, so "only below" holds for all the others. Where readings differ, the points
+for the one that helps a battery least follow. Where a turning point is above the highest price looked at,
+the sentence says that the battery can pay at every price looked at.
 
 The sentence also names what charging the car at another time saves with no battery, from Rs 500 a year.
 
@@ -131,7 +166,7 @@ worked out twice: without it, and at the highest one that we found in an officia
 | State | Highest surcharge | Charged | Duty on it |
 |---|---|---|---|
 | Kerala | Rs 0.50 a unit | 20 August 2008 to 28 February 2009, above 80 units a month | None |
-| Bihar | Rs 1.18 a unit | June 2011 | Not known |
+| Bihar | Rs 1.18 a unit | June 2011 | None added, as we found no text on it |
 | Maharashtra | Rs 2.35 a unit | July to November 2022, above 500 units a month | 16% |
 
 The [tariff files](../src/batteryornot/tariffs) name the document and the page of each. For Maharashtra we
@@ -143,12 +178,20 @@ higher surcharge may exist that we did not find.
 - A "no" has to stand where the battery is compared with each option at the end that is better for it, and
   a "yes" at the end that is worse for it. Then it holds for every rate in between, as long as the rate is
   the same all year. One that changes from month to month was not worked out.
-- The sentence names the surcharge only if the two ends give different answers, or if they agree and an
-  option that is cheaper in between could still turn it.
+- **What the sentence says without a word on the surcharge holds for the bill as it is:** each price, how
+  long an offer would have to last, and how much more or less a battery would have to save.
+- It names the surcharge, and says what holds without it and at the highest one, in three cases: the ends
+  give different answers or different prices; they agree, and an option that is cheaper in between could
+  still turn it; or something else is unknown, and only the surcharge brings the other answer close.
+- A price that would be higher only at a rate in between is not said.
 - One rate is taken for every unit, though the text for Kerala spares homes that use little and the one
   for Maharashtra charges less in the lower slabs.
-- Refunds are not worked out. Kerala's supplier says that its surcharge can also be a refund. In Bihar it
-  came out below zero in 2024-25 and 2025-26, and nothing was charged.
+- Refunds are not worked out. Kerala's supplier [says](https://kseb.in/articledetail/eyJpdiI6IkRIVFp1YTVwU3BlUjNLOE5kWkJ1NFE9PSIsInZhbHVlIjoiYW1TRGt3RjBhcjJUcnc2TCs5Z2pxUT09IiwibWFjIjoiM2RhOWI1YmNiZjUyZTgxYzIzYjVlODMxNjgxNTZkMDNkZDM0NzlhNTkyZmFkOWRhOTEzNWI2NWNlMzA4MDVhNSIsInRhZyI6IiJ9)
+  that it may recover the surcharge or refund it each month. Bihar's suppliers told their regulator that
+  it came out below zero in every month of 2024-25
+  ([order of 17 July 2025](https://berc.co.in/images/pdf/Other-Order/FO_CN__26_of_2025_FPPAS_17_july_2025.pdf), page 2) and of
+  2025-26, when they charged none
+  ([order of 24 June 2026](https://berc.co.in/images/pdf/daily-orders/2026/DO_CN_28_of_2026_dt_24_June_2026.pdf), pages 2 to 4).
 
 ## Which way the assumptions lean
 
@@ -161,7 +204,8 @@ higher surcharge may exist that we did not find.
 | Nothing is added for fitting, an inverter, freight, repair or disposal | Yes |
 | The whole nominal capacity is taken as usable | Yes |
 | A battery holds as much at the end of its life as at the start | Yes |
-| Light during a power cut is not counted, a common reason to buy a battery | No |
+| What a battery gives in a power cut is counted as a cost, and light then, a common reason to buy one, has no price | No |
+| In Bihar a battery that would allow a smaller contract gets no credit for it | No |
 | Gross metering in Kerala is not worked out. See the [tariff notes](TARIFFS.md) | No |
 | The price does not rise with prices in general, and nor do tariffs | Unclear |
 

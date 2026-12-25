@@ -1,6 +1,6 @@
 """The yearly cost of one home, without a battery and with one.
 
-Three homes are worked out by hand. Each lives the same three days over and over. The rates are
+Four homes are worked out by hand. Each lives the same three days over and over. The rates are
 typed here again from the published orders, and every line of a bill is rounded as those bills are.
 """
 
@@ -8,16 +8,16 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
 from pathlib import Path
 
 import pytest
 
-from batteryornot.answer import Option, Results, answer
-from batteryornot.bill import Home, ways
-from batteryornot.home import Battery, HomeYear, Session
+from batteryornot.answer import Contract, Option, Results, answer
+from batteryornot.bill import Home, ways, year
+from batteryornot.home import NO_BATTERY, Battery, HomeYear, Session
 from batteryornot.offers import FILE, read_offers
 from batteryornot.rules import (
     CAR_TIMES,
@@ -33,7 +33,7 @@ from batteryornot.rules import (
     UNITS,
     Rule,
 )
-from batteryornot.sim import Action, View
+from batteryornot.sim import Action, View, simulate
 from batteryornot.tariff import NetMetering, load, tariff_ids
 from batteryornot.yearly import RUNS, name_of, yearly
 
@@ -73,9 +73,10 @@ def repeated(
     load: Sequence[Sequence[int]],
     sun: Sequence[Sequence[int]] | None = None,
     cars: Sequence[tuple[int, int, int] | None] = (None, None, None),
+    cuts: Sequence[range] = (range(0), range(0), range(0)),
 ) -> HomeYear:
     """The year of a home that lives three days over and over. A car stays from one hour to another
-    of its day and needs some Wh.
+    of its day and needs some Wh. In the hours of `cuts` there is no grid.
     """
     days = range(365)
     stays = [(day, cars[day % 3]) for day in days]
@@ -88,7 +89,7 @@ def repeated(
         cars=tuple(
             Session(day * 24 + stay[0], day * 24 + stay[1], stay[2]) for day, stay in stays if stay
         ),
-        grid=(True,) * (365 * 24),
+        grid=tuple(hour not in cuts[day % 3] for day in days for hour in range(24)),
         simulated=("everything",),
     )
 
@@ -119,6 +120,9 @@ def test_a_home_without_solar_by_hand() -> None:
     is cheap, 6 when it is dear and 2 in between. On the first day a car is home from 17:00 to
     midnight and needs 3.3 kWh, one hour of charging. On the third it stops at 20:00 for one hour,
     needs 4 kWh and gets 3.3. So it misses 0.7.
+
+    The home draws up to 4.3 kW. That is more than 105% of the 4 kW in its contract, so all of it is
+    billed on 5.
     """
     day = hours((17, 23, 1000), other=200)
     made = repeated([day] * 3, cars=((17, 24, 3300), None, (20, 21, 4000)))
@@ -127,22 +131,24 @@ def test_a_home_without_solar_by_hand() -> None:
     battery = replace(FILL_WHEN_CHEAP, car_from=23 * 60, give=(17 * 60, 23 * 60))
     found = yearly(home, BATTERY, load("bihar-ds2"), made, (DO_NOTHING, later, battery))
 
-    missed = 121 * Decimal("0.7") * 25 * 100
-    nothing = moved = with_battery = int(missed)
+    missed = int(121 * Decimal("0.7") * 25 * 100)
+    # On a contract for 5 kW it pays Rs 80 for each kW that it begins, whatever it runs.
+    nothing = moved = with_battery = missed + 12 * 5 * 8000
     for month in MONTHS:
         cheap = kwh(month, "1.6", "1.6", "1.6")
-        # 1 kW of use and 3.3 kW of car are more than 105% of the 4 kW in the contract. So the home
-        # pays Rs 80 for each of the 4, and twice that for the one begun above them.
-        above = 4 * 8000 + 16_000
         nothing += paise(cheap, "5.936") + paise(kwh(month, "9.3", "6", "9.3"), "8.162")
-        nothing += paise(kwh(month, "2", "2", "2"), "7.42") + above
+        nothing += paise(kwh(month, "2", "2", "2"), "7.42")
         moved += paise(cheap, "5.936") + paise(kwh(month, "6", "6", "9.3"), "8.162")
-        moved += paise(kwh(month, "5.3", "2", "2"), "7.42") + above
+        moved += paise(kwh(month, "5.3", "2", "2"), "7.42")
         # It fills with 4 kWh from 9:00 and gives 1, 1, 1 and 0.2 from 17:00. While the car stops,
-        # the home draws 4.1 kW, which is within 105%: five begun kW.
+        # the home still draws 4.1 kW.
         with_battery += paise(kwh(month, "5.6", "5.6", "5.6"), "5.936")
         with_battery += paise(kwh(month, "2.8", "2.8", "6.1"), "8.162")
-        with_battery += paise(kwh(month, "5.3", "2", "2"), "7.42") + 5 * 8000
+        with_battery += paise(kwh(month, "5.3", "2", "2"), "7.42")
+    # On its own contract it pays Rs 80 for each of the 4 kW, and twice that for the one begun above
+    # them. The bill leaves out what the car missed.
+    after = moved - missed
+    before = after + 12 * (4 * 8000 + 16_000 - 5 * 8000)
 
     units = 365 * 9600 + 122 * 3300 + 121 * 3300
     assert found == (
@@ -158,6 +164,45 @@ def test_a_home_without_solar_by_hand() -> None:
             disputed=False,
             rules=None,
             left_out=None,
+            cuts=False,
+            contract=Contract(4000, 5000, 4300, before, after, car_moved=True),
+        ),
+    )
+
+
+def test_a_home_with_power_cuts_by_hand() -> None:
+    """Bihar again, with the same use. On the first day there is no grid from 19:00 to 21:00, and on
+    the third from 10:00 to 16:00.
+
+    What the battery gives in a cut was paid for when it was filled. It takes nothing off a bill,
+    since the home without a battery uses nothing then.
+    """
+    day = hours((17, 23, 1000), other=200)
+    made = repeated([day] * 3, cuts=(range(19, 21), range(0), range(10, 16)))
+    home = Home("single_phase", 3000, on_time_of_day=True)
+    battery = replace(FILL_WHEN_CHEAP, car_from=None)
+    found = yearly(home, BATTERY, load("bihar-ds2"), made, (DO_NOTHING, battery))
+
+    # At most 2.2 kW are drawn, but 75% of the contract is the least that is billed: three begun kW.
+    nothing = with_battery = 12 * 3 * 8000
+    for month in MONTHS:
+        # Without a battery the home is dark for 2 kWh of the first day and for 1.2 of the third.
+        night = paise(kwh(month, "2", "2", "2"), "7.42")
+        nothing += paise(kwh(month, "1.6", "1.6", "0.4"), "5.936") + night
+        nothing += paise(kwh(month, "4", "6", "6"), "8.162")
+        # The first day: 4 kWh go in, 2 come out before the cut and 1.2 in it. Two hours are left.
+        # The second day: 4 go in and 3.2 come out. The third day: 2 go in at 9:00 and 1.2 come out
+        # in the cut, 2 go in at 16:00 and 2 come out from 17:00. Each day ends with it empty.
+        with_battery += paise(kwh(month, "5.6", "5.6", "4.4"), "5.936") + night
+        with_battery += paise(kwh(month, "2", "2.8", "4"), "8.162")
+
+    assert found == (
+        Results(
+            reading="no solar",
+            without={"do nothing": Option(nothing, 122 * 7600 + 122 * 9600 + 121 * 8400)},
+            battery=(Option(with_battery, 122 * 9600 + 122 * 10_400 + 121 * 10_400, 365 * 3200),),
+            missing=load("bihar-ds2").missing,
+            cuts=True,
         ),
     )
 
@@ -265,7 +310,9 @@ def test_the_list_is_short_and_its_settings_are_the_known_ones() -> None:
         assert rule.fill is None or rule.fill in FILLS
         assert rule.units is None or rule.units in UNITS
         base = next(one for one in RULES if one.name == rule.name)
-        assert rule.give == base.give == (0, 1440) or rule.give in EVENINGS
+        # The last pair is a battery in Bihar that serves until it is empty or filled again.
+        served = (*EVENINGS, (17 * 60, 9 * 60))
+        assert rule.give == base.give == (0, 1440) or rule.give in served
         assert (rule.battery, rule.export) == (base.battery, base.export)
 
 
@@ -299,6 +346,23 @@ def test_the_hours_of_every_tariff_are_in_the_list() -> None:
         )
         day = next(p for zone, p in spans.items() if prices[zone] == cheap)
         assert any(rule.fill in day and rule.give[0] == evening for rule in RUNS), tariff_id
+
+
+def test_bihar_has_a_run_that_serves_until_the_battery_is_empty() -> None:
+    """Its night costs less than its evening and more than its day, so what is left at 23:00 still
+    has a use.
+    """
+    prices = load("bihar-ds2").time_of_day
+    assert prices
+    assert prices.percent["peak"] > prices.percent["normal"] > prices.percent["off_peak"]
+    (run,) = (rule for rule in RUNS if rule.give == (17 * 60, 9 * 60))
+    until_eleven = next(
+        rule
+        for rule in RUNS
+        if rule.name == run.name and rule.give == (17 * 60, 23 * 60) and not rule.draw_most_w
+    )
+    assert run == replace(until_eleven, give=run.give)
+    assert (run.fill, run.car_from) == ((9 * 60, 17 * 60), 23 * 60)
 
 
 def clock(minute: int) -> str:
@@ -446,6 +510,135 @@ def test_steps_of_half_an_hour_are_taken_too() -> None:
     made = made_up(5, 30)
     (found,) = yearly(home_on(None), SIZE, load("kerala-lt1"), made, RUNS[:1] + RUNS[-1:])
     assert list(found.without) == ["do nothing"]
+
+
+# The contract that fits.
+
+
+def peaks(*watts: int, other: int = 300) -> HomeYear:
+    """A home that draws the same all year. In each month its draw is higher from 19:00 to 21:00."""
+    load = []
+    for day in range(365):
+        month = (APRIL + timedelta(days=day)).month
+        load += hours((19, 21, watts[(month - 4) % 12 % len(watts)]), other=other)
+    return replace(made_up(1), load=tuple(load), sun=(0,) * len(load), cars=())
+
+
+def on_bihar(contract_w: int, made: HomeYear, phase: str = "single_phase") -> Results:
+    home = Home(phase, contract_w, on_time_of_day=True)  # type: ignore[arg-type]
+    (found,) = yearly(home, Battery(6000, 3000), load("bihar-ds2"), made)
+    return found
+
+
+def test_a_contract_that_fits_comes_before_a_battery() -> None:
+    """2 kW in the contract and 3.5 in two evening hours. Each month costs 2 x Rs 80, and 2 x Rs 160
+    for the two kW begun above. On 4 kW it costs 4 x Rs 80. That is Rs 1,920 a year less.
+    """
+    made = peaks(3500)
+    found = on_bihar(2000, made)
+    assert found.contract
+    assert replace(found.contract, before=0, after=0) == Contract(2000, 4000, 3500, 0, 0, False)
+    assert found.contract.before - found.contract.after == 192_000
+    assert found.contract.after == found.without["do nothing"].cost
+    # Every run is billed on it, with a battery and without.
+    assert replace(found, contract=None) == on_bihar(4000, made)
+
+
+def test_a_battery_gets_no_credit_for_what_a_bigger_contract_does_alone() -> None:
+    """The battery holds the draw under the 2 kW. Next to a home that stays on them it would pay at
+    some prices. Next to a home on 4 kW it pays at none.
+    """
+    made, tariff = peaks(3500), load("bihar-ds2")
+    home, size = Home("single_phase", 2000, on_time_of_day=True), Battery(6000, 3000)
+    own: dict[bool, list[Option]] = {False: [], True: []}
+    for rule in RUNS:
+        if not rule.export:
+            run = simulate(made, size if rule.battery else NO_BATTERY, 0, rule)
+            bills = year(run.months(tariff), home, tariff)
+            units = sum(bill.billed_wh for bill in bills.bills)
+            own[rule.battery].append(Option(bills.total, units, run.discharged_wh))
+    found = on_bihar(2000, made)
+    stays = replace(
+        found,
+        without=dict(zip(found.without, own[False], strict=True)),
+        battery=tuple(own[True]),
+        contract=None,
+    )
+    assert answer([stays], RANGE, size.capacity_wh).figures == "depends"
+    assert answer([found], RANGE, size.capacity_wh).figures == "no"
+
+
+@pytest.mark.parametrize(
+    ("contract_w", "made", "why"),
+    [
+        (4000, peaks(4200), "105% of the contract is not above it"),
+        # April costs 3 x Rs 80 and 2 x Rs 160, every other month 3 x Rs 80. On 5 kW no month costs
+        # less than 4 x Rs 80, for 75% of the contract.
+        (3000, peaks(5000, *[2000] * 11), "one month of it costs less than a bigger contract"),
+        (3000, peaks(7351), "one phase has at most 7 kW"),
+    ],
+)
+def test_the_own_contract_stays(contract_w: int, made: HomeYear, why: str) -> None:
+    assert on_bihar(contract_w, made).contract is None, why
+
+
+@pytest.mark.parametrize(
+    ("contract_w", "peak_w", "phase", "taken_w"),
+    [
+        (4000, 4201, "single_phase", 5000),
+        (2500, 2700, "single_phase", 3000),
+        (3000, 7350, "single_phase", 7000),
+        (3000, 7351, "three_phase", 8000),
+        (5000, 12_600, "three_phase", 12_000),
+        (5000, 12_601, "three_phase", 13_000),
+    ],
+)
+def test_the_smallest_whole_kw_that_ends_the_charge(
+    contract_w: int, peak_w: int, phase: str, taken_w: int
+) -> None:
+    contract = on_bihar(contract_w, peaks(peak_w), phase).contract
+    assert contract
+    assert (contract.own_w, contract.taken_w, contract.peak_w) == (contract_w, taken_w, peak_w)
+    assert contract.after < contract.before
+
+
+def with_a_car(evening_w: int) -> HomeYear:
+    """A home that draws this much from 19:00 to 21:00. Its car comes at 18:00, needs 6 kWh and
+    leaves at 7:00.
+    """
+    cars = tuple(Session(day * 24 + 18, day * 24 + 31, 6000) for day in range(364))
+    return replace(peaks(evening_w), cars=cars)
+
+
+def test_the_car_is_moved_before_the_contract_is() -> None:
+    """A car that starts at 18:00 adds 3.3 kW to an evening of 3.5. From 23:00 on its units cost
+    less, and the home draws 3.6 kW at most. So that is the draw to fit: it needs 4 kW, and not 7.
+    """
+    found = on_bihar(2000, with_a_car(3500)).contract
+    assert found
+    assert (found.taken_w, found.peak_w, found.car_moved) == (4000, 3600, True)
+
+
+def test_a_car_that_charges_slowly_needs_no_other_contract() -> None:
+    """The home alone stays under its 2 kW. The car has all night for its 6 kWh, so it can too."""
+    found = on_bihar(2000, with_a_car(1500))
+    assert found.contract is None
+    held = next(rule for rule in RUNS if rule.draw_most_w == 2000 and not rule.battery)
+    assert found.without[name_of(held)].cost == min(o.cost for o in found.without.values())
+
+
+@pytest.mark.parametrize(("tariff_id", "scheme"), HOMES)
+def test_only_a_charge_on_demand_asks_for_another_contract(
+    tariff_id: str, scheme: str | None
+) -> None:
+    """The made-up home draws more than its 5 kW when the car charges at once."""
+    home = replace(home_on(scheme), contract_w=3000)
+    found = yearly(home, SIZE, load(tariff_id), made_up(3), RUNS[:3])
+    assert all((one.contract is not None) == (tariff_id == "bihar-ds2") for one in found)
+    if tariff_id == "bihar-ds2":
+        for one in found:
+            assert one.contract
+            assert one.contract.after < one.contract.before
 
 
 # What is refused.
