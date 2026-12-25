@@ -219,7 +219,9 @@ def random_year(name: str, first: datetime, rng: random.Random) -> HomeYear:
     minutes = rng.choice((60, 60, 30, 15))
     per_hour = 60 // minutes
     count = monthrange(first.year, first.month)[1] * 24 * per_hour
-    load = tuple(rng.randrange(2500 // per_hour) for _ in range(count))
+    # Small homes too, so that months end near each number of units that a rule watches for.
+    most = rng.choice((300, 600, 1000, 2500))
+    load = tuple(rng.randrange(most // per_hour) for _ in range(count))
     sun = tuple(
         rng.randrange(900 // per_hour) if 6 <= (k // per_hour) % 24 < 18 else 0
         for k in range(count)
