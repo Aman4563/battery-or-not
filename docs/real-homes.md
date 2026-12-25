@@ -1,18 +1,25 @@
 # Real homes: which ones count, and who sees them when
 
-Written before any file with real homes was opened, and before any rule or planner ran on one. There is
-no real home in this project yet. The code is
+The rules were written before any file with real homes was opened, and before any rule or planner ran on
+one. What was added since stands under [Changes](#changes). The code is
 [`real_homes.py`](../src/batteryornot/real_homes.py).
 
 ## The data
 
-The plan is to use the smart meters of [CEEW in Mathura and Bareilly](https://doi.org/10.7910/DVN/GOCHJH):
-nearly 100 meters, a value every three minutes, May 2019 to October 2021. The code that reads the files
-isn't written, because their format hasn't been seen.
+It comes from the smart meters of [CEEW in Mathura and Bareilly](https://doi.org/10.7910/DVN/GOCHJH):
+84 meters, a value every three minutes, May 2019 to October 2021.
 
-**Time zone.** That code must find out and write down here which time the files are in, and turn it into
-Indian time. A reading that isn't marked as Indian time is refused, so plain UTC can't slip through. A
-file that is wrong about its own time would still get past this.
+**Where the files come from.** The official archive is closed until January 2027. So the files are from a
+[public copy](https://www.kaggle.com/datasets/jehanbhathena/smart-meter-data-mathura-and-bareilly), taken
+on 25 December 2026. Their sizes agree with the
+[official record](https://api.datacite.org/dois/10.7910%2Fdvn%2Fgochjh). The sums couldn't be compared yet.
+Ours are in [`files.json`](../src/batteryornot/data/files.json), and a file that differs from them is
+refused. To use the eight files, unpack them into `.cache/homes/files`. **Until the sums are compared with
+the official ones, nothing worked out from the readings is a result.**
+
+**Time zone.** The code that reads them must find out and write down here which time the files are in, and
+turn it into Indian time. A reading that isn't marked as Indian time is refused, so plain UTC can't slip
+through. A file that is wrong about its own time would still get past this.
 
 **The year is April 2020 to March 2021, for every home.** Bills with solar are settled from April to
 March, and this is the only such year that the data holds in full. **It is a Covid year.** People were at
@@ -83,6 +90,10 @@ exactly as the files give it. The first 20% are for validation, the next 20% for
 for tuning. That list is committed before any reading is opened. A home that turns out not to be usable
 then drops out, and no other home moves. So after screening the sizes may not be exactly 60, 20 and 20%.
 
+**The list is [`homes.json`](../src/batteryornot/data/homes.json).** It was made on 25 December 2026 from
+the names of the meters alone: 46 in Bareilly and 38 in Mathura. `batteryornot homes list` makes it
+again from the files. The names themselves are nowhere in this repository, only their hashes.
+
 20% is rounded to the nearest whole home. A city with one or two meters has them all in tuning, and one
 with three to seven has one each for validation and testing. If a group loses all its homes in a city,
 none is moved in. If no validation home is left at all, nothing is decided.
@@ -125,3 +136,5 @@ the same weather.
   The git history has the earlier text.
 - **24 December 2026, later.** A smaller set of homes is taken within each group and city, and not only
   within each city. The list of what is open names the tariff file and the battery.
+- **25 December 2026.** The files are there, as a copy. The list of homes was made and committed before any
+  reading was opened. No rule changed.

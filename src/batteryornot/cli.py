@@ -1,19 +1,25 @@
 """Command line entry point."""
 
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from batteryornot import __version__
+from batteryornot import __version__, listing
 from batteryornot.compare import Comparison, compare, example_home
 from batteryornot.home import Battery, simulated_home, sun_year
+from batteryornot.meters import Refused
 from batteryornot.solar import read_power
 from batteryornot.tariff import SCALE, load, tariff_ids
 from batteryornot.weather import CITIES, PLACES, SUN_FROM, fetch
 
 app = typer.Typer(add_completion=False)
+homes_app = typer.Typer(help="Real homes: the files they come from, and which ones can be used.")
+app.add_typer(homes_app, name="homes")
 
 
 def _print_version(value: bool) -> None:
@@ -124,3 +130,30 @@ def show(result: Comparison) -> None:
     if len(result.readings) > 1:
         same = "agree" if result.agree else "disagree. It depends on the reading"
         typer.echo(f"\nOn whether a battery lowers the yearly cost, the readings {same}.")
+
+
+Folder = Annotated[Path, typer.Option("--folder", help="Where the files with the readings are.")]
+HOMES = Path(".cache/homes/files")
+
+
+@contextmanager
+def _faults_in_one_line() -> Iterator[None]:
+    try:
+        yield
+    except Refused as fault:
+        typer.echo(f"{fault}", err=True)
+        raise typer.Exit(1) from None
+
+
+@homes_app.command("list")
+def list_homes(folder: Folder = HOMES) -> None:
+    """Make the list of homes again from the names of the meters, and compare it with ours."""
+    with _faults_in_one_line():
+        cities, left_out = listing.meters(listing.checked(folder))
+    for city, count in sorted(Counter(cities.values()).items()):
+        typer.echo(f"{city}: {count} meter{'' if count == 1 else 's'}")
+    typer.echo(f"Rows that aren't whole and gave no name: {sum(left_out.values())}")
+    if listing.listed(cities) != listing.homes():
+        typer.echo("This is not the committed list.", err=True)
+        raise typer.Exit(1)
+    typer.echo("It is the same as the committed list.")

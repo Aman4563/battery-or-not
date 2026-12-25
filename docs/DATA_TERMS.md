@@ -23,6 +23,15 @@ data, with funding from the Energy Sector Management Assistance Program (ESMAP).
 
 Household use and car trips are made up by a formula in `home.py`. They are not data from real people.
 
+There are real homes too, but none is used in a calculation yet. They come from *High frequency smart
+meter data from two districts in India (Mathura and Bareilly)*, version 2.0, by Shalu Agrawal, Sunil Mani,
+Karthik Ganesan and Abhishek Jain of the Council on Energy, Environment and Water,
+[doi:10.7910/DVN/GOCHJH](https://doi.org/10.7910/DVN/GOCHJH), under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were taken from a
+[public copy](https://www.kaggle.com/datasets/jehanbhathena/smart-meter-data-mathura-and-bareilly), because
+the official archive was closed. The readings are not in this repository. It holds a number, a city, a
+group and a hash for each of the 84 meters: see [the rules for real homes](real-homes.md).
+
 ## Tariffs
 
 The tariff files are not legal advice, and an official document always comes first. If a rate here
