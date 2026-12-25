@@ -20,11 +20,13 @@ A [simulator](docs/simulator.md) runs simple battery rules through a year, and a
 so its figures only show that it works. They don't say whether a battery pays.
 The [rules for using real homes](docs/real-homes.md) are fixed, but no real home is in the project yet.
 
-The bill calculator, the simulator and the simple rules are also written in TypeScript, for a page to run
-in the browser. There is no page yet. Code that turns yearly costs into
-[one sentence](docs/answer.md), yes, no or "it depends", is there too. It weighs that against
-[what sellers ask](src/batteryornot/what_sellers_ask.json) for a battery. It counts money only: light during
-a power cut is not counted. No sentence about a real tariff has been produced yet.
+From a home's year with a battery and without one comes [one sentence](docs/answer.md): yes, no or "it
+depends". It weighs what a battery saves, under each way to read the solar rules, against
+[what sellers ask](src/batteryornot/what_sellers_ask.json) for one. It counts money only: light during a
+power cut is not counted. No real home has been run through it yet.
+
+The bill calculator, the simulator, the simple rules and the sentence are also written in TypeScript, for a
+page to run in the browser. There is no page yet.
 
 This is not financial advice.
 

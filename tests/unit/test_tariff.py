@@ -53,6 +53,19 @@ def test_the_tariff_page_names_every_tariff() -> None:
     assert all(f"`{tariff_id}`" in page for tariff_id in IDS)
 
 
+def test_the_answer_page_gives_the_highest_surcharges_of_the_files() -> None:
+    page = (Path(__file__).resolve().parents[2] / "docs" / "answer.md").read_text("utf-8")
+    for tariff_id in IDS:
+        tariff = t.load(tariff_id)
+        (most,) = (gap.highest for gap in tariff.missing if gap.highest)
+        duty = "Not known" if most.duty is None else "None"
+        if most.duty:
+            assert tariff.duty
+            duty = f"{tariff.duty.percent}%"
+        rupees = f"Rs {most.rate / 10_000:.2f} a unit"
+        assert f"| {tariff.state} | {rupees} | {most.when} | {duty} |" in page
+
+
 def test_every_source_is_used() -> None:
     used = {cite.source for i in IDS for _, _, cite in t.cited(t.load(i))}
     assert used == set(t.sources())

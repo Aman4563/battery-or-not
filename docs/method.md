@@ -58,7 +58,7 @@ Rs 21.23 more if the dearest hours are cancelled first, and Rs 86.30 more if the
 |---|---|
 | Bihar's subsidy is not counted, because its 2026-27 terms were not found. If it is still paid, a saved unit is worth less | Yes |
 | Bihar's duty is not counted. With it, a saved unit is worth more | No |
-| Fuel surcharges are not counted. A battery loses some of what it stores, so a home buys or uses up a little more with one, and would pay the surcharge on that | Yes, a little, without solar and where units cancel one for one. No under Kerala's 2025 rules, and in Bihar if left-over units cancel off-peak use alone |
+| No bill has the fuel surcharge. The [answer](answer.md) is worked out without it and at the highest one found | A bill alone does, a little, without solar and where units cancel one for one: the home would pay the surcharge on what the battery loses. It does not under Kerala's 2025 rules, and in Bihar if left-over units cancel off-peak use alone |
 | Rebates for paying early or online are not counted | Slightly yes |
 | Bihar's unused units lapse on 31 March, as the rule says. A draft would pay for them | Yes, if the draft passes |
 | Energy lost in a battery counts as use, for Kerala's fixed charge | No |
@@ -99,10 +99,10 @@ The hand-worked bills were not compared with bills from the suppliers.
 
 ## In the browser
 
-[`web/src/engine`](../web/src/engine) holds the tariff reader, the meter, the bill, the simulator and the
-simple rules in TypeScript. It reads the same tariff files as Python. Energy and money are whole
-numbers. Where a product can pass 2^53 it is worked out as a BigInt, and a total that can't be held
-exactly is refused.
+[`web/src/engine`](../web/src/engine) holds the tariff reader, the meter, the bill, the simulator, the
+simple rules, the year and the [answer](answer.md) in TypeScript. It reads the same files as Python.
+Energy and money are whole numbers. Where a product can pass 2^53 it is worked out as a BigInt, and a
+total that can't be held exactly is refused.
 
 ```sh
 cd web && npm ci && npm run check && npm test
@@ -110,5 +110,6 @@ cd web && npm ci && npm run check && npm test
 
 The tests run the same hand-worked cases in TypeScript. They also give both engines random made-up
 cases and compare them to the paisa and the watt-hour: over 10,000 months under every tariff, scheme and
-reading, and over 200 days of the simulator with each rule. This shows that the two agree. It does not
-show that a bill is right, since both can share one mistake.
+reading, over 200 days of the simulator with each rule, and the whole years of over 200 homes. 5,000
+random inputs give the same answer to the letter. This shows that the two agree. It does not show that a
+bill or an answer is right, since both can share one mistake.

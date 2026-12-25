@@ -4,12 +4,14 @@ Three homes are worked out by hand. Each lives the same three days over and over
 typed here again from the published orders, and every line of a bill is rounded as those bills are.
 """
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
+from pathlib import Path
 
 import pytest
 
@@ -297,6 +299,34 @@ def test_the_hours_of_every_tariff_are_in_the_list() -> None:
         )
         day = next(p for zone, p in spans.items() if prices[zone] == cheap)
         assert any(rule.fill in day and rule.give[0] == evening for rule in RUNS), tariff_id
+
+
+def clock(minute: int) -> str:
+    return "midnight" if minute % 1440 == 0 else f"{minute // 60}:{minute % 60:02}"
+
+
+def test_the_document_names_the_same_runs() -> None:
+    text = (Path(__file__).parents[2] / "docs/answer.md").read_text("utf-8")
+    counts = Counter(rule.name for rule in RUNS if rule.battery)
+    for name, count in counts.items():
+        assert re.search(rf"^\| {name} \|.* \| {count} \|$", text, re.IGNORECASE | re.MULTILINE), (
+            name
+        )
+    alone = len(RUNS) - counts.total()
+    assert f"**Without a battery,** {alone} runs:" in text
+    assert f"**With a battery,** {counts.total()} runs of" in text
+    # Every set of hours has a row, and there is no other row.
+    rows = {
+        f"{clock(rule.give[0])} to {clock(rule.give[1])} | "
+        f"{clock(rule.fill[0])} to {clock(rule.fill[1])} | "
+        f"{'It does not wait' if rule.car_from is None else clock(rule.car_from)} |"
+        for rule in RUNS
+        if rule.battery and rule.fill
+    }
+    found = re.findall(
+        r"^\| [^|]+ \| (\d+:\d+ to [^|]+ \| \d+:\d+ to [^|]+ \| [^|]+ \|)$", text, re.M
+    )
+    assert sorted(found) == sorted(rows)
 
 
 # Real rules of every tariff on made-up homes.

@@ -66,8 +66,9 @@ A rate with no official page is left out, not estimated. These could change the 
   reported. Until then the company keeps 12% of the units such homes send to the grid, if their solar is
   from 30 March 2020 or later.
 
-- **The fuel surcharge,** in all three states. It changes from month to month. It is small beside the
-  others, and the [one sentence](answer.md) holds it to a smaller margin.
+- **The fuel surcharge,** in all three states. It changes from month to month. Each file names the highest
+  one that we found in an official text, and the [one sentence](answer.md) is worked out without it and at
+  that one.
 
 Rebates that depend on how a bill is paid are also left out. Each file lists its own gaps with the reason.
 
