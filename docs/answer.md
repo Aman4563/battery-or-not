@@ -16,10 +16,11 @@ same answer there, to the letter. It is not financial advice.
   that stays idle saves nothing and still costs its price.
 - **Which run.** Every run of the list below counts, and at each price and life the one that is kindest to
   the battery is taken. The cheapest option without a battery is taken too. Changing when the car charges
-  is one of them. In Bihar a [bigger contract](#the-contract-that-fits) can be another.
-- **Power cuts.** What a battery gives in a cut was paid for when it was filled, and it takes nothing off
-  a bill. So it is counted as a cost, and having light is given no price. If the year has cuts, the
-  sentence says so.
+  is one of them. In Bihar every run is billed on [the contract that fits](#the-contract-that-fits) the
+  home without a battery.
+- **Power cuts.** Filling a battery costs something, and what it gives in a cut takes nothing off a bill,
+  since a home without one uses nothing then. So it is counted as a cost, and having light is given no
+  price. If the year has cuts, the sentence says so.
 
 A battery pays if it saves more than it costs. A tie does not pay, unless the battery costs nothing.
 

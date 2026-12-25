@@ -95,7 +95,8 @@ RUNS: tuple[Rule, ...] = (
     *(replace(_at(WATCH_UNITS, hours), net_units=True) for hours in (KERALA, KERALA_SOLAR)),
 )
 """Every run of an answer, at most 40 of them with a battery. They were chosen by the hours and
-limits in the tariff files, before any result was seen. `docs/answer.md` lists them in words.
+limits in the tariff files, before any cost was worked out for a real home. The one for Bihar's
+evening and night came after a check on made-up homes. `docs/answer.md` lists them in words.
 """
 
 
