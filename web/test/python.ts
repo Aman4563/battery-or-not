@@ -38,12 +38,28 @@ export const shown = (found: Answer): unknown => ({
   margin: found.margin && [found.margin.top, found.margin.bottom],
 });
 
-/** Every case that a script of this repository writes. */
-export async function* cases(script: string): AsyncGenerator<any> {
+/** End a whole group of processes, if any of them is left. */
+function stop(group: number): void {
+  try {
+    process.kill(-group, "SIGKILL");
+  } catch {
+    // All of them have ended.
+  }
+}
+
+/** Every case that a script of this repository writes. `started` is told its group of processes. */
+export async function* cases(
+  script: string,
+  started: (group: number) => void = () => {},
+): AsyncGenerator<any> {
+  // `uv` starts Python, and Python its workers. Each of them holds the pipe open, and one that can't
+  // write to it any more waits for good. So a check that stops early has to end them all.
   const python = spawn("uv", ["run", "--locked", "python", `scripts/${script}`], {
     cwd: fileURLToPath(ROOT),
     stdio: ["ignore", "pipe", "inherit"],
+    detached: true,
   });
+  if (python.pid) started(python.pid);
   const ended = new Promise<number | null>((done) => python.on("close", done));
   let whole = false;
   try {
@@ -51,7 +67,7 @@ export async function* cases(script: string): AsyncGenerator<any> {
       yield JSON.parse(text);
     whole = true;
   } finally {
-    if (!whole) python.kill();
+    if (!whole && python.pid) stop(python.pid);
   }
   assert.equal(await ended, 0, "the cases did not all arrive");
 }
