@@ -258,14 +258,14 @@ def test_readings_that_differ_say_which_one_the_prices_are_for() -> None:
     assert found.sentence == (
         "It depends. A 5 kWh battery pays only below Rs 24,000 per kWh of its size if it lasts 10 "
         "years, and can pay at every price we looked at if it lasts 15. It also depends on how the "
-        "solar rules are read: those prices are for the reading kinder to a battery. Under the "
-        "other, it pays at none of those prices." + CAVEAT
+        "solar rules are read. The prices above are for the reading that helps a battery more. "
+        "Under the other, it pays at none of those prices." + CAVEAT
     )
     found = ask(results(16_000, "a"), results(0, "b"))
     assert found.sentence.startswith(
         "It depends on how the solar rules are read. A 5 kWh battery can pay here at every price "
-        "and lifetime we looked at, but not in every case. Under the other reading, it pays at none "
-        "of those prices."
+        "and lifetime we looked at, but not in every case. Under the other reading, it pays at "
+        "none of those prices."
     )
 
 

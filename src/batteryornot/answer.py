@@ -537,8 +537,8 @@ def _turning(
         also = f"It also depends {_listed(others)}"
         if differ:
             said.append(
-                f"{also}: those prices are for the reading kinder to a battery. Under the other, "
-                f"{_clauses(other, None, 'it')}"
+                f"{also}. The prices above are for the reading that helps a battery more. Under "
+                f"the other, {_clauses(other, None, 'it')}"
             )
         else:
             said.append(f"{also}.")
