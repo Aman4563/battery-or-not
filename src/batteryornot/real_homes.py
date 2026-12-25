@@ -186,7 +186,13 @@ def usable_months(readings: Iterable[Reading]) -> set[Month]:
 
 @dataclass(frozen=True)
 class HomeLoad:
-    """A usable home's year, hour by hour. The counts are to be shown beside its results."""
+    """A usable home's year, hour by hour. The counts are to be shown beside its results.
+
+    It carries no start time. The first hour begins at 00:00 on 1 April 2020 and the last one at
+    23:00 on 31 March 2021, in Indian time. Whoever puts it beside prices, the sun or the stays of a
+    car has to check that they begin with the same hour, in Indian time, and have as many hours. A
+    shift would raise no error here.
+    """
 
     load: tuple[int, ...]
     """Wh. In a power cut it is what the home got and not what it wanted."""

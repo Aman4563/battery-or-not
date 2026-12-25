@@ -59,8 +59,11 @@ VERDICTS = {
 }
 
 
+YEAR = load(*[72] * 11, 144, cuts=12)
+
+
 def test_the_tables_count_homes_by_city_and_group_under_both_versions_of_the_rules() -> None:
-    found = Screened(VERDICTS, {}, {"home-001": load(*[72] * 11, 144, cuts=12)})
+    found = Screened(VERDICTS, {}, {"home-001": YEAR})
     text = list(profile(HOMES, found))
     rows = [line for line in text if line.startswith(("| Homes", "| **Can be", "| No: "))]
     head = "| | Bareilly tuning | Bareilly test | Mathura validation | All |"
@@ -81,7 +84,7 @@ def test_only_usable_tuning_homes_are_described() -> None:
     """Twelve hours count as a cut, with 700 of their 720 minutes off. Elsewhere 50 were off, and 40
     have no record.
     """
-    found = Screened(VERDICTS, {}, {"home-001": load(*[72] * 11, 144, cuts=12)})
+    found = Screened(VERDICTS, {}, {"home-001": YEAR})
     described = [line for line in profile(HOMES, found) if line.startswith("| home-")]
     assert described == ["| home-001 | 936 | 72 to 144 | 0.2 | 1.0% | 3 | 12.5 | 12 | 0.7 |"]
 
@@ -89,6 +92,18 @@ def test_only_usable_tuning_homes_are_described() -> None:
 def test_without_a_usable_tuning_home_the_tables_end_there() -> None:
     text = list(profile(HOMES, Screened(VERDICTS, {}, {})))
     assert text[-1] == "No tuning home can be used, so there is none to describe."
+
+
+def test_a_home_that_is_kept_apart_is_never_shown_as_a_tuning_home() -> None:
+    """Later the years of validation and test homes are opened too, and may be among the loads."""
+    tuning, others = {"home-001": YEAR}, {"home-003": YEAR, "home-004": YEAR}
+    assert {home.group for home in HOMES if home.home in others} == {"test", "validation"}
+
+    def shown(loads: dict[str, HomeLoad]) -> list[str]:
+        return list(profile(HOMES, Screened(VERDICTS, {}, loads)))
+
+    assert shown(tuning | others) == shown(tuning)
+    assert shown(others) == shown({})
 
 
 def test_the_page_describes_no_home_that_is_kept_apart() -> None:

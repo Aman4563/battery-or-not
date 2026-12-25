@@ -75,7 +75,17 @@ def _counts(homes: Sequence[Home], why_not: Mapping[str, frozenset[str]]) -> Ite
             yield _row(f"No: {reason}", *counts, sum(counts))
 
 
-def _homes(loads: Mapping[str, HomeLoad]) -> Iterator[str]:
+def _homes(homes: Sequence[Home], loads: Mapping[str, HomeLoad]) -> Iterator[str]:
+    """The usable tuning homes. A home that is kept apart is never shown here, even if its year has
+    been opened and is among the loads.
+    """
+    tuning = {home.home for home in homes if home.group == "tuning"}
+    loads = {name: load for name, load in loads.items() if name in tuning}
+    if not loads:
+        yield "No tuning home can be used, so there is none to describe."
+        return
+    yield "The tuning homes that can be used:"
+    yield ""
     yield _row("Units in a month", "Months of these homes")
     yield "|---|---|"
     for name, count in bands(loads.values()).items():
@@ -118,9 +128,4 @@ def profile(homes: Sequence[Home], found: Screened) -> Iterator[str]:
     yield ""
     yield from _counts(homes, {home: verdict.now for home, verdict in found.verdicts.items()})
     yield ""
-    if found.loads:
-        yield "The tuning homes that can be used:"
-        yield ""
-        yield from _homes(found.loads)
-    else:
-        yield "No tuning home can be used, so there is none to describe."
+    yield from _homes(homes, found.loads)

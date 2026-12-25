@@ -3,6 +3,7 @@
 import re
 import subprocess
 from collections import Counter
+from functools import cache
 from hashlib import md5, sha256
 from pathlib import Path
 
@@ -59,19 +60,53 @@ def test_the_committed_list_follows_the_rule() -> None:
         assert inside == ["validation"] * fifth + ["test"] * fifth + ["tuning"] * rest
 
 
-def test_no_meter_is_named_in_the_repository() -> None:
-    """Every word of every file is hashed and looked for in the list."""
-    hashes = {home.hash for home in homes()}
+def meters_named(folder: Path, files: list[str], hashes: set[str]) -> list[str]:
+    """Where a word is the name of a listed meter. GitHub's logs are public, so the name itself
+    never gets out of here, not even as part of a file's name.
+    """
+
+    @cache
+    def is_meter(word: str) -> bool:
+        return place(word) in hashes
+
+    def named(text: str) -> bool:
+        return any(map(is_meter, re.findall(r"\w+", text)))
+
+    found = []
+    for number, name in enumerate(files, 1):
+        shown = f"file {number} of the list, in its own name" if named(name) else name
+        if shown != name:
+            found.append(shown)
+        lines = (folder / name).read_text(encoding="utf-8").splitlines()
+        found += [f"{shown}, line {at}" for at, line in enumerate(lines, 1) if named(line)]
+    return found
+
+
+def public_files() -> list[str]:
     listing = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     names = subprocess.run(listing, cwd=ROOT, capture_output=True, check=True).stdout.decode()
-    words = {
-        word
-        for name in names.split("\0")
-        if name and (path := ROOT / name).is_file()
-        for word in re.findall(r"\w+", f"{name} {path.read_text(encoding='utf-8')}")
-    }
-    assert len(words) > 1000
-    assert not [word for word in words if place(word) in hashes]
+    return [name for name in names.split("\0") if name and (ROOT / name).is_file()]
+
+
+def test_no_meter_is_named_in_the_repository() -> None:
+    """Every word of every file is hashed and looked for in the list. The names of the files are not
+    kept here, because a failing test can show its variables.
+    """
+    count = len(public_files())
+    assert count > 50
+    found = meters_named(ROOT, public_files(), {home.hash for home in homes()})
+    assert not found, "a meter is named here: " + "; ".join(found)
+
+
+def test_a_named_meter_is_reported_by_file_and_line_and_never_by_its_name(tmp_path: Path) -> None:
+    (tmp_path / "notes.md").write_text("nothing\nthe meter m1, and m1 again\nm11 is none\n")
+    (tmp_path / "m2.txt").write_text("m1\n")
+    hashes = {place("m1"), place("m2")}
+    assert meters_named(tmp_path, ["notes.md", "m2.txt"], hashes) == [
+        "notes.md, line 2",
+        "file 2 of the list, in its own name",
+        "file 2 of the list, in its own name, line 1",
+    ]
 
 
 def test_every_file_is_locked_once() -> None:
