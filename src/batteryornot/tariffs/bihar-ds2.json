@@ -277,6 +277,7 @@
   "missing": [
     {
       "item": "State subsidy in 2026-27",
+      "plain": "Bihar's state subsidy",
       "about": "subsidy",
       "why": "In 2025-26 the first 125 units a month were free and the rest were subsidised, on slabs that no longer exist. No official page was found for 2026-27. The subsidy decides what a saved unit is worth.",
       "could_change_answer": true,
@@ -291,6 +292,7 @@
     },
     {
       "item": "Electricity duty",
+      "plain": "Bihar's electricity duty",
       "about": "duty",
       "why": "No official page with the current rate was found.",
       "could_change_answer": true,

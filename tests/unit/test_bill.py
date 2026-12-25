@@ -682,3 +682,21 @@ def test_grid_support_lines_say_where_each_rate_starts() -> None:
         ("Grid support charge, units above 0", 300_000),
         ("Grid support charge, units above 300", 200_000),
     ]
+
+
+def test_a_gap_counts_only_for_the_homes_that_its_text_is_about() -> None:
+    """Kerala's two-month bills are for homes without solar. Homes with solar are billed monthly."""
+    kerala = load("kerala-lt1")
+    item = "How slabs apply to a two-month bill"
+    plain = bill(reading(kerala, {}), Home("single_phase", 3000), kerala)
+    assert item in [gap.item for gap in plain.missing]
+    for scheme in kerala.solar:
+        home = Home("single_phase", 3000, 3000, scheme.id)
+        found = bill(reading(kerala, {}, generated=0), home, kerala)
+        assert item not in [gap.item for gap in found.missing]
+
+
+@pytest.mark.parametrize("tariff_id", tariff_ids())
+def test_every_gap_that_could_change_an_answer_has_plain_words(tariff_id: str) -> None:
+    for item in load(tariff_id).missing:
+        assert bool(item.plain) == item.could_change_answer

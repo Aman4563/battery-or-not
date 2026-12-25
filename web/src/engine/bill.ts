@@ -444,7 +444,13 @@ function missing_for(home: Home, tariff: Tariff, scheme: Scheme | null): Missing
   const skip = new Set<string>();
   if (!net_metering || net_metering.year_end.kind !== "unknown") skip.add("year_end");
   if (!net_metering || !grid_support_rule(home, net_metering)) skip.add("grid_support");
-  return tariff.missing.filter((gap) => !skip.has(gap.about));
+  return tariff.missing.filter((gap) => !skip.has(gap.about) && gap_applies(gap, home));
+}
+
+/** Whether the home is one that the text of the item is about. */
+function gap_applies(gap: Missing, home: Home): boolean {
+  if (gap.only === "homes_without_solar" && home.scheme) return false;
+  return home.contract_w > (gap.above_load_kw ?? 0) * 1000;
 }
 
 /** The bill for one calendar month. */

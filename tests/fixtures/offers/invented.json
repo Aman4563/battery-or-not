@@ -1,0 +1,9 @@
+{
+ "note": "Invented for tests. No seller offers these.",
+ "offers": [
+  {"price_per_kwh": "20000", "years": 10, "cycles": 4000, "link": "https://example.org/a", "read_on": "2026-01-01"},
+  {"price_per_kwh": "31000.50", "years": 15, "cycles": 3000, "link": "https://example.org/b", "read_on": "2026-01-02"},
+  {"price_per_kwh": "25000", "years": 12, "cycles": 6000, "link": "https://example.org/c", "read_on": "2026-01-03"}
+ ],
+ "highest_interest": {"percent": "11.25", "link": "https://example.org/rate", "read_on": "2026-01-04"}
+}

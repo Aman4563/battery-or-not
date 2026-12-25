@@ -663,6 +663,8 @@
   "missing": [
     {
       "item": "How slabs apply to a two-month bill",
+      "plain": "how Kerala splits a two-month bill",
+      "only": "homes_without_solar",
       "about": "other",
       "why": "The slabs are set per month, but homes without solar are billed every two months. No official page was found that shows how the units are split. Homes with solar are billed monthly.",
       "could_change_answer": true,
@@ -690,6 +692,7 @@
     },
     {
       "item": "Year-end payment under the 2020 regulations",
+      "plain": "what Kerala pays for unused solar units under its 2020 rules",
       "about": "year_end",
       "why": "The regulator sets it each year. The latest found is Rs 3.26 for units left on 31 March 2025. None was found for later years, and payment for 2025-26 is held up by the court case.",
       "could_change_answer": true,

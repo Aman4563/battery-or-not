@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from functools import cache
 from hashlib import sha256
 
-from batteryornot.bill import Choices, Home, ways, year
+from batteryornot.bill import Choices, Home, gap_applies, ways, year
 from batteryornot.home import NO_BATTERY, Battery, HomeYear
 from batteryornot.meter import Readings
 from batteryornot.rules import RULES, Rule, tune
@@ -158,7 +158,7 @@ def caveats(
     said += [
         f"Not in the bills, and it could change the answer: {gap.item}."
         for gap in tariff.missing
-        if gap.could_change_answer and home.contract_w > (gap.above_load_kw or 0) * 1000
+        if gap.could_change_answer and gap_applies(gap, home)
     ]
     states = {scheme.status.state for scheme in tariff.solar} - {"in_force"}
     said += [f"The solar rules are {state.replace('_', ' ')}." for state in sorted(states)]

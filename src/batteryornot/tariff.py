@@ -458,6 +458,10 @@ class Missing(Model):
     """Something a real bill has that this file can't state, and why."""
 
     item: str
+    plain: str | None = None
+    """The item in everyday words, for the sentence. Given if it could change an answer."""
+    only: Literal["homes_without_solar"] | None = None
+    """The homes that the item is about, where it isn't every home."""
     about: Literal["duty", "year_end", "subsidy", "grid_support", "other"]
     why: str
     could_change_answer: bool
@@ -465,6 +469,12 @@ class Missing(Model):
     """Matters only to homes with a larger connected load than this."""
     searched_on: date
     cite: tuple[Cite, ...] = ()
+
+    @model_validator(mode="after")
+    def _plain(self) -> Self:
+        if (self.plain is not None) != self.could_change_answer:
+            raise ValueError("an item that could change an answer, and only one, has plain words")
+        return self
 
 
 class Tariff(Model):

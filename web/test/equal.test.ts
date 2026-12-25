@@ -49,6 +49,7 @@ function billed(one: any, home: Home): unknown {
     about: g.about,
     could_change_answer: g.could_change_answer,
     above_load_kw: g.above_load_kw,
+    only: g.only,
   }));
   return { bill: { ...made, missing }, settled: settle(made.bank, home, tariff, one.choices) };
 }
