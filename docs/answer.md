@@ -86,9 +86,8 @@ The size is the one that was run, and every sentence names it. Another size can 
 **Your own offer** can take the place of the range: a price in rupees, a size in kWh and a warranty in
 years. The sentence then speaks of that offer over its warranty. Cycles and interest keep their ranges.
 Where it does not pay, the sentence says how long it would have to last, counting the most cycles, or that
-those charges would be used up first.
-An offer outside Rs 2,000 to Rs 2,00,000 per kWh, or with a warranty above 25 years, is refused. A "no"
-about your own offer holds for its warranty only.
+those charges would be used up first. An offer outside Rs 2,000 to Rs 2,00,000 per kWh, or with a warranty
+above 25 years, is refused. A "no" about your own offer holds for its warranty only.
 
 A higher price or interest only raises the cost, and more years or cycles only lower it. So the ends of
 the ranges settle whether it is yes, no or neither. They also join values that no single offer has,
@@ -142,8 +141,8 @@ higher surcharge may exist that we did not find.
 - It is charged on the units billed in the year, with a battery and without one. A battery loses some of
   what it stores, so without solar it never gains from a surcharge.
 - A "no" has to stand where the battery is compared with each option at the end that is better for it, and
-  a "yes" at the end that is worse for it. Then it holds for every surcharge in between, and for one that
-  changes from month to month between the two ends.
+  a "yes" at the end that is worse for it. Then it holds for every rate in between, as long as the rate is
+  the same all year. One that changes from month to month was not worked out.
 - The sentence names the surcharge only if the two ends give different answers, or if they agree and an
   option that is cheaper in between could still turn it.
 - One rate is taken for every unit, though the text for Kerala spares homes that use little and the one

@@ -113,3 +113,9 @@ cases and compare them to the paisa and the watt-hour: over 10,000 months under 
 reading, over 200 days of the simulator with each rule, and the whole years of over 200 homes. 5,000
 random inputs give the same answer to the letter. This shows that the two agree. It does not show that a
 bill or an answer is right, since both can share one mistake.
+
+An answer for one home, one tariff and one battery size works out up to 41 runs of a year, under every
+reading of the solar rules. `node speed/yearly.ts` measures how long that takes in a worker, on made-up
+homes. On two of GitHub's machines (AMD EPYC 9V74 and Arm Neoverse-N2), with every processor shared
+between four programs, it took 0.7 to 1.4 seconds the first time and 0.4 to 1 second after that, with
+steps of an hour. With half-hour steps it took 1.1 to 2.3 and 0.8 to 1.8 seconds.
