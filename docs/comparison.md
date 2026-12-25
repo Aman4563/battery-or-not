@@ -310,6 +310,19 @@ year. The size of the battery is open too. Both are fixed before the first run.
 **A smaller set of homes** is taken in hash order within each group and city, and not only within each
 city, so that no group can disappear.
 
+## Sixth correction, 26 December 2026
+
+Written after the readings of the tuning homes were seen, and before any cost, tariff or planner had touched a
+real home.
+
+**The year isn't whole.** The third correction called April 2020 to March 2021 the only whole settlement year
+in the data. There is no other, but six days of it are missing, and in Mathura it ends on 20 February 2021.
+[The rules for real homes](real-homes.md#changes) changed once because of this.
+
+**The time of day.** The stamps of the real homes can be wrong by an hour and more. So the comparison is
+repeated with every home's use moved one hour earlier and one hour later. That is only described, and decides
+nothing.
+
 ## Results
 
 Version 1's are kept local, outside this repository, since the homes are simulated. The 14 records of the

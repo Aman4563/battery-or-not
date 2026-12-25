@@ -1,7 +1,7 @@
 """Reading the meters' files. Every file here is made by hand."""
 
 import tracemalloc
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -100,7 +100,7 @@ def test_an_empty_file_is_refused(tmp_path: Path) -> None:
 
 
 def readings(path: Path) -> list[tuple[str, Reading]]:
-    return list(read(path, INDIA))
+    return list(read(path))
 
 
 def reading(minute: int = 0, wh: float | None = 2.0, supply: bool | None = True) -> Reading:
@@ -188,15 +188,9 @@ def test_a_file_that_was_cut_off_in_the_middle_is_refused(tmp_path: Path, lost: 
         readings(path)
 
 
-def test_nothing_is_read_while_it_is_open_which_time_the_files_are_in(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="which time"):
-        list(read(file(tmp_path, f"{ROW},m1"), None))
-
-
-def test_the_time_is_turned_into_indian_time(tmp_path: Path) -> None:
-    [(_, found)] = read(file(tmp_path, "2020-03-31 18:30:00,0.002,240.10,0.10,50.01,m1"), UTC)
-    assert found.start == datetime(2020, 4, 1, tzinfo=INDIA)
-    assert found.start.utcoffset() == INDIA.utcoffset(None)
+def test_a_stamp_is_read_as_indian_time_as_it_stands(tmp_path: Path) -> None:
+    [(_, found)] = readings(file(tmp_path, "2020-03-31 18:30:00,0.002,240.10,0.10,50.01,m1"))
+    assert found.start == datetime(2020, 3, 31, 18, 30, tzinfo=INDIA)
 
 
 def test_the_daily_files_hold_no_readings(tmp_path: Path) -> None:
@@ -223,7 +217,7 @@ def test_a_daily_file_is_read_as_strictly(tmp_path: Path) -> None:
 def most_memory(path: Path) -> int:
     tracemalloc.start()
     try:
-        for _ in read(path, INDIA):
+        for _ in read(path):
             pass
         return tracemalloc.get_traced_memory()[1]
     finally:

@@ -20,12 +20,12 @@ from statistics import mean, median
 
 from batteryornot.cli import HOMES
 from batteryornot.listing import holding, homes
+from batteryornot.real_homes import days_not_in_source
 from batteryornot.screening import tuning_days, tuning_rows
 
 SLOTS = 480
 """Rows in a day, one for every three minutes."""
 LIGHTS_OFF = date(2020, 4, 5)
-YEAR = (date(2020, 4, 1), date(2021, 3, 31))
 NEW_YEARS = (date(2020, 1, 1), date(2021, 1, 1))
 AROUND = timedelta(days=18)
 ENOUGH = 5
@@ -274,12 +274,13 @@ def afterwards(seen: Seen, folder: Path) -> Iterator[str]:
         f"the source's daily sums: {len(both_days):,} days in both, at most {1000 * most:.1f} Wh "
         f"apart, {len(theirs.keys() ^ seen.days.keys())} days in one of them only"
     )
-    dates = [YEAR[0] + timedelta(days=i) for i in range((YEAR[1] - YEAR[0]).days + 1)]
+    with_rows: defaultdict[str, set[date]] = defaultdict(set)
+    for name, on in seen.days:
+        with_rows[name].add(on)
     for city in sorted(set(CITY.values())):
         inside = [name for name in seen.rows if CITY[name] == city]
-        gone = [
-            f"{day:%d %b %Y}" for day in dates if not any((n, day) in seen.days for n in inside)
-        ]
+        days = days_not_in_source(with_rows[name] for name in inside)
+        gone = [f"{day:%d %b %Y}" for day in sorted(days)]
         yield f"{city}: {len(gone)} days of the year are missing in all {len(inside)} homes: " + (
             ", ".join(gone[:8]) + (f" ... {gone[-1]}" if len(gone) > 8 else "")
         )

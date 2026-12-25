@@ -1,7 +1,8 @@
 # Real homes: which ones count, and who sees them when
 
 The rules were written before any file with real homes was opened, and before any rule or planner ran on
-one. What was added since stands under [Changes](#changes). The code is
+one. **One rule was changed after it was seen which days are missing**, and before any cost was worked out for
+a real home. That, and what was added since, stands under [Changes](#changes). The code is
 [`real_homes.py`](../src/batteryornot/real_homes.py).
 
 ## The data
@@ -17,13 +18,14 @@ Ours are in [`files.json`](../src/batteryornot/data/files.json), and a file that
 refused. To use the eight files, unpack them into `.cache/homes/files`. **Until the sums are compared with
 the official ones, nothing worked out from the readings is a result.**
 
-**Time zone.** The files name none. A reading that isn't marked as Indian time is refused, so plain UTC
-can't slip through, and nothing is read before it is settled [which time the files are in](#what-the-files-mean).
-A file that is wrong about its own time would still get past this.
+**Time zone.** The files name none. Their stamps are read as Indian time, as they stand, and nothing is
+corrected. This was [set by decision](#changes), because the [test written for it](#what-the-files-mean) was
+not met. A reading that isn't marked as Indian time is refused, so plain UTC can't slip through.
 
 **The year is April 2020 to March 2021, for every home.** Bills with solar are settled from April to
-March, and this is the only such year that the data holds in full. **It is a Covid year.** People were at
-home more than usual, so use may differ from other years. This is said beside every result.
+March, and no other such year is in the data. It lacks [some days](#days-that-the-source-doesnt-have) of
+this one. **It is a Covid year.** People were at home more than usual, so use may differ from other years.
+This is said beside every result.
 
 ## What the files mean
 
@@ -54,7 +56,8 @@ as it was written.
 | `t_kWh` | It falls 3.8 million times and rises 3.6 million times. In all it is 0.88 of volts × amps × 3 minutes | **Yes.** It is the use of three minutes, in kWh |
 | No supply | 967,268 of 12.5 million rows have zero volts, and 99.5% of these have no use | **Yes.** The others count as faulty by the rules below |
 
-**So it stays open which time the files are in, and no home has been screened.**
+**So by this test it stayed open which time the files are in**, and by the sentence above the table no home
+would be screened. That was set aside [by decision](#changes) on 26 December 2026.
 
 ### Looked at afterwards
 
@@ -76,10 +79,9 @@ time is known for that one evening only, and not at all for the homes that are k
 corrected.
 
 **Missing days.** 14 and 15 May and 14, 15, 16 and 19 September 2020 are missing in all 50 homes. In Mathura
-nothing comes after 20 February 2021, so its year isn't there in full, other than written above. By the
-[rule for gaps](#when-a-home-is-usable) none of these 50 homes can be usable, whichever time the files are
-in. The days aren't lost in the reading: the source's own daily files lack the same ones, and have the same
-sums for all 26,101 days that are there.
+nothing comes after 20 February 2021. By the rules as first written none of these 50 homes can be usable,
+whichever time the files are in. The days aren't lost in the reading: the source's own daily files lack the
+same ones, and have the same sums for all 26,101 days that are there.
 
 **What stays unknown.** Whether a stamp is the start or the end of its three minutes. The source counts the
 row of 00:00 to the day that begins then, and so does the reader.
@@ -113,9 +115,31 @@ A missing month is never made up.
 Homes that are dropped are counted by reason. A home dropped for a month without any use may have been
 empty and not faulty, which can happen in a Covid year. That is said beside the count.
 
+### Days that the source doesn't have
+
+**A day on which no tuning home of a city has a single row is a day that the source doesn't have.** It says
+nothing about a home's meter. The code works the list out from the tuning homes of each city:
+
+| City | Days of the year that the source doesn't have |
+|---|---|
+| Bareilly | 14 and 15 May, and 14, 15, 16 and 19 September 2020 |
+| Mathura | The same six, and every day from 21 February 2021 |
+
+- These days are cut out of the calendar before the share of good hours and the gaps are counted. Bad hours
+  of the home itself on both sides of such a day are one gap.
+- Then they are filled like any other [bad hour](#from-readings-to-hours), from at most 14 days away. If that
+  can't be done, the home is dropped. If a home does have good hours on such a day, they are kept.
+- They count in the share of filled hours that stands beside each home.
+- From 7 March 2021 on, the last day that Mathura's source has is more than 14 days away. So no home there has
+  the year, and all 38 are dropped with the reason **"the source ends"**. No other year is taken for them.
+
+This is the [one change](#changes) to the rules. So every home gets two verdicts, one by the rules as first
+written and one by the changed rules, and both are shown.
+
 ## From readings to hours
 
-These rules use nothing but the home's own readings: no planner, no tariff and no cost.
+These rules use nothing but the home's own readings and the list of
+[days that the source doesn't have](#days-that-the-source-doesnt-have): no planner, no tariff and no cost.
 
 **Power cuts.** The simulator has the grid on or off for a whole hour. An hour is a cut if the supply was
 off for more than half of its good minutes. In a bad hour, the minutes with a record of the supply are
@@ -134,9 +158,10 @@ day may be at most 14 days away.** That limit was set without seeing the data. I
 a day, it is copied. If neither has, the home is dropped. This holds for a bad hour in a cut as well: it
 stays a cut, with the use that the home would normally have.
 
-A filled hour carries a little of a later day, so a planner sees a trace of the future in it. At most 10% of
-a month is filled. Copying the day before would avoid that, but it would favour a forecast that repeats
-yesterday.
+A filled hour carries a little of a later day, so a planner sees a trace of the future in it. Copying the day
+before would avoid that, but it would favour a forecast that repeats yesterday. For a home's own gaps at most
+10% of a month is filled. The days that the source doesn't have come on top, so it can be up to 16% of May and
+22% of September.
 
 A filled hour is an average, so it is smoother than real use and easier to forecast. That slightly helps the
 planner.
@@ -194,6 +219,11 @@ April to March, so the test homes are kept apart **by home and not by time**. Th
 go in homes that were not seen before. It says nothing about another year, and all homes in a city share
 the same weather.
 
+**The time of day isn't exact.** A stamp can be wrong by an hour and more, and the error
+[drifts](#looked-at-afterwards). So a home's day may be shifted against the prices and the sun. The later
+comparison is therefore repeated with every home's use moved one hour earlier and one hour later. That is only
+described, and decides nothing.
+
 ## Changes
 
 - **24 December 2026, after an independent review.** No file had been opened. The groups used to be made
@@ -209,3 +239,15 @@ the same weather.
 - **25 December 2026, later.** The readings of the tuning homes were opened, and of no others. What was found
   about the time and the columns stands below what had been written before. The time stays open. No rule
   changed, and no home has been screened.
+- **26 December 2026, the time.** The written test was not met, and the time was set by decision: the stamps
+  are read as Indian time, as they stand. On 5 April 2020, 38 of 39 tuning homes were within an hour of the
+  right time. UTC would be five and a half hours away.
+- **26 December 2026, one change to the rules.** By the rules as first written none of the 50 tuning homes can
+  be usable, because six days are missing in all of them. We changed this one rule after seeing which days are
+  missing in these homes, and before any cost, tariff or planner had touched a real home. Nobody had counted
+  how many homes the change brings back. [Days that the source doesn't have](#days-that-the-source-doesnt-have)
+  are now cut out, filled, and counted as filled. Everything else stays: 45 minutes, 90%, 24 hours, 14 days,
+  the year, the salt, the shares, and 30 homes for intervals. There will be no second change, whatever comes
+  out.
+- **26 December 2026, Mathura.** This page said that the data holds the year in full. That was wrong. In
+  Mathura the rows end on 20 February 2021, so no home there can be used.

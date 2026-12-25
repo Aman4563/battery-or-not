@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Any
 
@@ -15,10 +15,13 @@ from batteryornot.real_homes import (
     NO_DONOR,
     NO_USE,
     SALT,
+    SOURCE_ENDS,
     Dropped,
     Groups,
     HomeLoad,
     Reading,
+    by_both_rules,
+    days_not_in_source,
     dropped_by_reason,
     groups,
     home_load,
@@ -389,6 +392,108 @@ def test_a_cut_hour_with_minutes_missing_is_not_scaled() -> None:
     assert not found.grid[hour(10, 7)]
     assert found.load[hour(10, 7)] == 6 * 20
     assert (found.on_lost, found.filled) == (30, 0)
+
+
+def days(first: date, count: int) -> frozenset[date]:
+    return frozenset(first + timedelta(days=i) for i in range(count))
+
+
+WHOLE_YEAR = days(date(2020, 4, 1), 365)
+TWO_IN_MAY = days(date(2020, 5, 14), 2)
+FOUR_IN_SEPTEMBER = days(date(2020, 9, 14), 3) | {date(2020, 9, 19)}
+
+
+def not_on(gone: frozenset[date], change: Change = lambda r: r) -> Change:
+    return lambda r: None if r.start.date() in gone else change(r)
+
+
+def test_a_day_is_not_in_the_source_if_no_tuning_home_has_a_row() -> None:
+    before, after = date(2020, 3, 31), date(2021, 4, 1)
+    one = (WHOLE_YEAR - days(date(2020, 5, 5), 2)) | {before}
+    other = (WHOLE_YEAR - days(date(2020, 5, 6), 2)) | {after}
+    assert days_not_in_source([one, other]) == {date(2020, 5, 6)}
+    assert days_not_in_source([one, other, frozenset({date(2020, 5, 6)})]) == frozenset()
+
+
+def test_a_day_that_the_source_does_not_have_is_no_fault_of_the_home() -> None:
+    home = readings(not_on(TWO_IN_MAY, per_day))
+    first, now = by_both_rules(home, TWO_IN_MAY)
+    assert first == home_load(home) == Dropped(frozenset({LONG_GAP}))
+    assert now == home_load(home, TWO_IN_MAY)
+    assert isinstance(now, HomeLoad)
+    # Days 42 and 45 used 860 and 920 Wh an hour. The days between them are filled and counted.
+    assert set(now.load[hour(43, 0) : hour(45, 0)]) == {890}
+    assert (now.filled, now.farthest_donor, now.assumed_on) == (48, 2, 48 * 60)
+
+
+def test_such_a_day_excuses_no_other() -> None:
+    home = readings(not_on(TWO_IN_MAY | days(date(2020, 7, 1), 2)))
+    assert home_load(home, TWO_IN_MAY) == Dropped(frozenset({LONG_GAP}))
+
+
+@pytest.mark.parametrize(("after", "fine"), [(12, True), (13, False)])
+def test_bad_hours_on_both_sides_of_such_a_day_are_one_gap(after: int, fine: bool) -> None:
+    start, end = india(2020, 5, 13, 12), india(2020, 5, 16, after)
+    found = home_load(readings(lambda r: None if start <= r.start < end else r), TWO_IN_MAY)
+    assert isinstance(found, HomeLoad) if fine else found == Dropped(frozenset({LONG_GAP}))
+
+
+@pytest.mark.parametrize(("lost", "fine"), [(62, True), (63, False)])
+def test_the_share_of_good_hours_is_counted_without_such_days(lost: int, fine: bool) -> None:
+    """September has 26 other days, so 624 hours. The lost ones are spread out."""
+    kept = [
+        at
+        for i in range(720)
+        if (at := india(2020, 9, 1) + timedelta(hours=i)).date() not in FOUR_IN_SEPTEMBER
+    ]
+    gone = set(kept[: 9 * lost : 9])
+    home = readings(
+        not_on(FOUR_IN_SEPTEMBER, lambda r: None if r.start.replace(minute=0) in gone else r)
+    )
+    found = home_load(home, FOUR_IN_SEPTEMBER)
+    if fine:
+        assert isinstance(found, HomeLoad)
+        assert found.filled == 96 + 62
+    else:
+        assert found == Dropped(frozenset({FEW_HOURS}))
+
+
+def test_such_a_day_is_filled_from_at_most_fourteen_days_away() -> None:
+    """At 07:00 there is a cut for two weeks on either side, so nothing near can be copied."""
+
+    def change(r: Reading) -> Reading:
+        near = abs((r.start.date() - date(2020, 5, 14)).days) <= 15
+        return replace(r, wh=0.0, supply=False) if r.start.hour == 7 and near else r
+
+    home = readings(not_on(TWO_IN_MAY, change))
+    assert home_load(home, TWO_IN_MAY) == Dropped(frozenset({NO_DONOR}))
+
+
+@pytest.mark.parametrize(("lost", "fine"), [(14, True), (15, False)])
+def test_the_source_ends_if_no_home_can_fill_its_last_days(lost: int, fine: bool) -> None:
+    gone = days(date(2021, 4, 1) - timedelta(days=lost), lost)
+    found = home_load(readings(not_on(gone)), gone)
+    if fine:
+        assert isinstance(found, HomeLoad)
+        assert (found.filled, found.farthest_donor) == (14 * 24, 14)
+    else:
+        assert found == Dropped(frozenset({SOURCE_ENDS}))
+
+
+def test_a_month_that_the_source_does_not_have_is_no_fault_of_the_home() -> None:
+    """In March there isn't a single day, which is no sign of a dead meter or an empty home."""
+    gone = days(date(2021, 2, 21), 39)
+    assert home_load(readings(not_on(gone)), gone) == Dropped(frozenset({SOURCE_ENDS}))
+    faulty = readings(not_on(gone, without(india(2020, 7, 5), 25)))
+    assert home_load(faulty, gone) == Dropped(frozenset({SOURCE_ENDS, LONG_GAP}))
+
+
+def test_good_hours_on_such_a_day_are_kept() -> None:
+    """A home that is kept apart may have rows where no tuning home has any."""
+    found = home_load(readings(per_day), TWO_IN_MAY)
+    assert found == home_load(readings(per_day))
+    assert isinstance(found, HomeLoad)
+    assert found.filled == 0
 
 
 def test_dropped_homes_are_counted_by_every_reason() -> None:

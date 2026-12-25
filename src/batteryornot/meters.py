@@ -5,7 +5,7 @@ A row may belong to a home that is kept apart until the end, so no message here 
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from math import isfinite
 from pathlib import Path
 from typing import NamedTuple
@@ -25,8 +25,10 @@ DAYS = ("meter", "Date", "t_kWh")
 """The columns of a file with a row for every day."""
 MINUTES = 3
 """How long one row lasts."""
-FILE_TIME: timezone | None = None
-"""Which time the files are in. That isn't settled yet, so nothing can be read."""
+FILE_TIME = INDIA
+"""The files name no time zone. This was set by decision, after the test that was written for it had
+failed: see docs/real-homes.md. A stamp can be wrong by an hour and more.
+"""
 
 
 class Refused(ValueError):
@@ -148,16 +150,14 @@ def days(path: Path) -> Iterator[Day]:
         yield Day(meter, at.date(), _number(kwh))
 
 
-def read(path: Path, zone: timezone | None = FILE_TIME) -> Iterator[tuple[str, Reading]]:
-    """Each meter's name with a reading in Indian time, in the file's order.
+def read(path: Path) -> Iterator[tuple[str, Reading]]:
+    """Each meter's name with a reading, in the file's order. The stamps are taken as they stand.
 
     Rows that came twice, overlap or disagree are all handed on. The rules in real_homes.py decide
     what they are worth.
     """
-    if zone is None:
-        raise Refused("it isn't settled yet which time the files are in")
     for row in rows(path):
-        start = row.at.replace(tzinfo=zone).astimezone(INDIA)
+        start = row.at.replace(tzinfo=FILE_TIME)
         wh = None if row.kwh is None else row.kwh * 1000
         supply = None if row.volts is None else row.volts > 0
         yield row.meter, Reading(start, MINUTES, wh, supply)

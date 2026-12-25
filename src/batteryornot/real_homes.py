@@ -10,13 +10,16 @@ from calendar import monthrange
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from itertools import groupby
 from typing import Self
 
 MONTHS = tuple((2020, month) for month in range(4, 13)) + tuple((2021, m) for m in range(1, 4))
-"""April 2020 to March 2021, the only whole settlement year in the data. It is a Covid year."""
+"""April 2020 to March 2021. No other settlement year is in the data, and some days of this one are
+missing. It is a Covid year."""
+FIRST = date(*MONTHS[0], 1)
+LAST = date(*MONTHS[-1], monthrange(*MONTHS[-1])[1])
 GOOD_MINUTES = 45
 """An hour is good if this many of its minutes have a good reading."""
 GOOD_PERCENT = 90
@@ -33,10 +36,12 @@ FEW_HOURS = "too few good hours in a month"
 LONG_GAP = "a gap of more than a day"
 NO_USE = "a month without any use: a dead meter, or an empty home"
 NO_DONOR = "an hour that no day within 14 days can fill"
+SOURCE_ENDS = "the source ends"
 
 HOUR = timedelta(hours=1)
 INDIA = timezone(timedelta(hours=5, minutes=30))
 Month = tuple[int, int]
+NO_DAYS: Set[date] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -114,23 +119,56 @@ def _hours(readings: Iterable[Reading]) -> list[_Hour]:
     return [_hour(found.get(i, ())) for i in range((last - first) // HOUR)]
 
 
-def _faults(hours: Sequence[_Hour]) -> dict[Month, set[str]]:
-    """What is wrong with each month. A gap counts in every month that it touches."""
+def days_not_in_source(with_rows: Iterable[Set[date]]) -> frozenset[date]:
+    """The days of the year that the source doesn't have. To be given, for every tuning home of one
+    city, the days on which it has a row, whatever is in that row.
+    """
+    there = frozenset[date]().union(*with_rows)
+    days = (FIRST + timedelta(days=i) for i in range((LAST - FIRST).days + 1))
+    return frozenset(day for day in days if day not in there)
+
+
+def _source_ends(not_in_source: Set[date]) -> bool:
+    """Whether a day that the source doesn't have is too far from every day that it has. Then no
+    home can fill it.
+    """
+
+    def has(day: date) -> bool:
+        return FIRST <= day <= LAST and day not in not_in_source
+
+    near = [timedelta(days=away) for away in range(1, DONOR_DAYS + 1)]
+    return any(
+        not any(has(day - away) or has(day + away) for away in near) for day in not_in_source
+    )
+
+
+def _faults(hours: Sequence[_Hour], not_in_source: Set[date] = NO_DAYS) -> dict[Month, set[str]]:
+    """What is wrong with each month. A gap counts in every month that it touches.
+
+    Days that the source doesn't have are cut out of the calendar first, so bad hours on both sides
+    of such a day are one gap. A month without any other day has no fault.
+    """
     first = datetime(*MONTHS[0], 1)
-    months = [((at := first + HOUR * i).year, at.month) for i in range(len(hours))]
+    kept = [
+        ((at.year, at.month), hour)
+        for i, hour in enumerate(hours)
+        if (at := first + HOUR * i).date() not in not_in_source
+    ]
     faults: dict[Month, set[str]] = {month: set() for month in MONTHS}
+    whole: Counter[Month] = Counter()
     used: Counter[Month] = Counter()
     seen: Counter[Month] = Counter()
-    for month, hour in zip(months, hours, strict=True):
+    for month, hour in kept:
+        whole[month] += 1
         seen[month] += hour.good
         used[month] += hour.wh > 0
-    for good, run in groupby(zip(months, hours, strict=True), key=lambda pair: pair[1].good):
+    for good, run in groupby(kept, key=lambda pair: pair[1].good):
         touched = [month for month, _ in run]
         if not good and len(touched) > LONGEST_GAP:
             for month in set(touched):
                 faults[month].add(LONG_GAP)
-    for month in MONTHS:
-        if seen[month] * 100 < GOOD_PERCENT * 24 * monthrange(*month)[1]:
+    for month in whole:
+        if seen[month] * 100 < GOOD_PERCENT * whole[month]:
             faults[month].add(FEW_HOURS)
         elif not used[month]:
             faults[month].add(NO_USE)
@@ -187,14 +225,10 @@ def _donors(hours: Sequence[_Hour], at: int) -> list[int]:
     return [i for i in nearest if i is not None]
 
 
-def home_load(readings: Iterable[Reading]) -> HomeLoad | Dropped:
-    """The home's year, or why it can't be used. Nothing but its own readings is looked at.
-
-    A bad hour gets the average of its donors, so it carries a little of a later day. With a donor
-    on one side only, that one is copied. With none the home is dropped.
-    """
-    hours = _hours(readings)
-    reasons = {reason for wrong in _faults(hours).values() for reason in wrong}
+def _judged(hours: Sequence[_Hour], not_in_source: Set[date]) -> HomeLoad | Dropped:
+    reasons = {reason for wrong in _faults(hours, not_in_source).values() for reason in wrong}
+    if _source_ends(not_in_source):
+        reasons.add(SOURCE_ENDS)
     if reasons:
         return Dropped(frozenset(reasons))
     load, farthest = [], 0
@@ -213,6 +247,28 @@ def home_load(readings: Iterable[Reading]) -> HomeLoad | Dropped:
         off_ignored=sum(hour.off for hour in hours if not hour.cut),
         on_lost=sum(60 - hour.off for hour in hours if hour.cut),
     )
+
+
+def home_load(
+    readings: Iterable[Reading], not_in_source: Set[date] = NO_DAYS
+) -> HomeLoad | Dropped:
+    """The home's year, or why it can't be used. Of the readings, only its own are looked at.
+
+    A bad hour gets the average of its donors, so it carries a little of a later day. With a donor
+    on one side only, that one is copied. With none the home is dropped.
+
+    Days that the source doesn't have are no fault of the home. Their hours are filled like any
+    other, and counted as filled. Without them given, these are the rules as first written.
+    """
+    return _judged(_hours(readings), not_in_source)
+
+
+def by_both_rules(
+    readings: Iterable[Reading], not_in_source: Set[date]
+) -> tuple[HomeLoad | Dropped, HomeLoad | Dropped]:
+    """The home by the rules as first written, and by the rules with the days not in the source."""
+    hours = _hours(readings)
+    return _judged(hours, NO_DAYS), _judged(hours, not_in_source)
 
 
 def is_usable_home(readings: Iterable[Reading]) -> bool:
