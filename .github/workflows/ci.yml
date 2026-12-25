@@ -60,8 +60,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy --strict src
-      # The long tests run on main. A pull request runs a part of them.
-      - run: uv run pytest ${{ github.event_name == 'pull_request' && '-m "not slow"' || '' }}
+      # The long tests run on main. A pull request runs a part of them. Each core gets a process.
+      - run: uv run pytest -n auto ${{ github.event_name == 'pull_request' && '-m "not slow"' || '' }}
       - run: uv run batteryornot tariffs
 
   web:
