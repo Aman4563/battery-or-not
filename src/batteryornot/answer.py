@@ -36,6 +36,10 @@ class Range:
     """Full charges and discharges."""
     interest: Ends
     """A year's interest in hundredths of a percent."""
+    longest_assumed: bool = False
+    """Whether the longest life is our assumption, which no seller promises."""
+    own: bool = False
+    """Whether this is one offer that a visitor gave: one price and its warranty."""
 
     def __post_init__(self) -> None:
         for (low, high), least in zip(self.axes(), (1, 1, 1, 0), strict=True):
@@ -47,7 +51,9 @@ class Range:
 
     def offer(self, price: int, years: int, cycles: int | None = None) -> "Range":
         """One battery offered at one price with one lifetime, in place of the range."""
-        found = replace(self, price=(price, price), years=(years, years))
+        found = replace(
+            self, price=(price, price), years=(years, years), longest_assumed=False, own=True
+        )
         return found if cycles is None else replace(found, cycles=(cycles, cycles))
 
 
@@ -188,14 +194,14 @@ def answer(
                 depends_on.append(name)
         if any(pays[n, end] != pays[0, end] for n, end in pays):
             depends_on.append("reading")
-        if set(depends_on) - {"reading"}:
+        if set(depends_on) - {"reading"} and not span.own:
             turns = _turns(results, span, capacity_wh)
     elif margin is not None and margin < ENOUGH:
         depends_on += ["dispute"] * disputed + ["missing"] * bool(missing)
 
     verdict: Verdict = "depends" if depends_on else figures
     car = all(min(one.without.values()) < one.without[DO_NOTHING.name] for one in results)
-    sentence = _sentence(verdict, figures, depends_on, margin, turns, missing, disputed, car)
+    sentence = _sentence(span, verdict, figures, depends_on, margin, turns, missing, disputed, car)
     if simulated:
         sentence = f"With simulated {' and '.join(simulated)}: {sentence[0].lower()}{sentence[1:]}"
     return Answer(verdict, figures, tuple(depends_on), margin, turns, missing, sentence)
@@ -243,6 +249,32 @@ def _turns(results: Sequence[Results], span: Range, capacity_wh: int) -> tuple[T
 
 
 def _sentence(
+    span: Range,
+    verdict: Verdict,
+    figures: Verdict,
+    depends_on: list[str],
+    margin: Fraction | None,
+    turns: tuple[Turn, ...],
+    missing: tuple[str, ...],
+    disputed: bool,
+    car: bool,
+) -> str:
+    """One that says a battery can pay also says what was taken in its favour."""
+    said = _said(span, verdict, figures, depends_on, margin, turns, missing, disputed, car)
+    if figures == "no":
+        return said
+    if span.own:
+        return (
+            f"{said} That takes its price as the whole cost, and all of its stated size as usable."
+        )
+    return (
+        f"{said} That counts the battery alone, with no installation or inverter, and takes all of "
+        "its stated size as usable."
+    )
+
+
+def _said(
+    span: Range,
     verdict: Verdict,
     figures: Verdict,
     depends_on: list[str],
@@ -253,17 +285,25 @@ def _sentence(
     car: bool,
 ) -> str:
     gaps = _listed(missing)
+    warranty = f"over the {_years(span.years[0])} of its warranty" if span.own else ""
     if figures == "depends":
-        return " ".join(_turning(depends_on, turns, missing, disputed))
+        return " ".join(_turning(span, depends_on, turns, missing, disputed))
     if verdict == "depends" and margin is not None:
         what = []
         if disputed:
             what.append("on solar rules that are in dispute")
         if missing:
             what.append(f"on what isn't in this bill: {gaps}")
-        return f"It depends {' and '.join(what)}. As billed here, {_close(figures, margin)}"
+        close = _close(figures, margin, warranty)
+        return f"It depends {' and '.join(what)}. As billed here, {close}"
 
-    if verdict == "yes":
+    if span.own:
+        start = "Yes" if verdict == "yes" else "No"
+        pays = "can pay" if verdict == "yes" else "doesn't pay"
+        said = [f"{start}. {warranty.capitalize()}, this offer {pays} for itself here."]
+        if verdict == "no" and car:
+            said.append("Changing when the car charges does lower the bill.")
+    elif verdict == "yes":
         said = [
             "Yes. A home battery can pay for itself here, at every price and lifetime we looked at."
         ]
@@ -292,14 +332,17 @@ def _sentence(
     return " ".join(said)
 
 
-def _close(figures: Verdict, margin: Fraction) -> str:
+def _close(figures: Verdict, margin: Fraction, warranty: str) -> str:
     """How near the figures are to the other answer."""
+    subject = "this offer" if warranty else "a battery"
+    over = f" {warranty}" if warranty else ""
     if figures == "yes":
         # The smallest whole percent less at which it no longer pays.
         less = -(-100 * (margin.numerator - margin.denominator) // margin.numerator)
-        return f"a battery can pay, but not if it saved {less}% less."
+        return f"{subject} can pay{over}, but not if it saved {less}% less."
     more = f"more than {_times(margin)} as much" if margin >= Fraction(11, 10) else "a little more"
-    return f"a battery doesn't pay, but it would only have to save {more}."
+    it = "the battery" if warranty else "it"
+    return f"{subject} doesn't pay{over}, but {it} would only have to save {more}."
 
 
 def _times(margin: Fraction) -> str:
@@ -311,7 +354,11 @@ def _times(margin: Fraction) -> str:
 
 
 def _turning(
-    depends_on: list[str], turns: tuple[Turn, ...], missing: tuple[str, ...], disputed: bool
+    span: Range,
+    depends_on: list[str],
+    turns: tuple[Turn, ...],
+    missing: tuple[str, ...],
+    disputed: bool,
 ) -> list[str]:
     others = [
         words
@@ -323,8 +370,14 @@ def _turning(
         if name in depends_on
     ]
     said = []
-    if turns:
-        said = ["It depends on the battery.", _clauses(turns)]
+    if span.own:
+        said = [
+            f"It depends {_listed(others)}, whether this offer pays for itself over the "
+            f"{_years(span.years[0])} of its warranty."
+        ]
+    elif turns:
+        assumed = span.years[1] if span.longest_assumed else None
+        said = ["It depends on the battery.", _clauses(turns, assumed)]
         if others:
             said.append(f"It also depends {_listed(others)}.")
     else:
@@ -336,11 +389,16 @@ def _turning(
     return said
 
 
-def _clauses(turns: tuple[Turn, ...]) -> str:
+def _years(years: int) -> str:
+    return f"{years} year{'s' if years > 1 else ''}"
+
+
+def _clauses(turns: tuple[Turn, ...], assumed: int | None) -> str:
     said: list[str] = []
     for index, turn in enumerate(turns):
-        years = f"{turn.years} year{'s' if turn.years > 1 else ''}"
-        lasts = f"if it lasts {turns[index].years}" if index else f"if it lasts {years}"
+        lasts = f"if it lasts {turn.years if index else _years(turn.years)}"
+        if turn.years == assumed:
+            lasts += ", which no seller promises"
         short = bool(index) and turns[0].shape == "below" and turn.shape == "below"
         if short:
             said.append(f"below Rs {turn.rupees:,} {lasts}")

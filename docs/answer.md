@@ -20,10 +20,26 @@ A battery pays if it saves more than it costs. A tie does not pay.
 
 ## The range
 
-Price, years, rated cycles and interest each run from a least to a most value, taken from
-[offers with a link and a date](../src/batteryornot/offers.py). Interest runs from nothing up to a rate
-with its own source. **No offers are in the project yet**, so no sentence about a real tariff can be
-made today. One offer of your own, a price and a lifetime, can take the place of the range.
+The range comes from [what sellers ask](../src/batteryornot/what_sellers_ask.json): ten public web offers
+from eight sellers in India, each with its link and the date it was read. It is not a recommendation of
+any seller or battery. The ends are worked out from that file by [code](../src/batteryornot/offers.py).
+
+| | From | To | Where it comes from |
+|---|---|---|---|
+| Price per kWh | Rs 13,086 | Rs 22,070 | The lowest and highest offer with tax included. The three offers without tax lie inside this once 18% GST is added |
+| Years | 5 | 15 | Five is the warranty of every seller who states one on its own page. Fifteen is our assumption, in the battery's favour: 6,000 claimed cycles at one a day would be 16 years, and no seller promises that |
+| Full cycles | 3,000 | 6,000 | Claimed on the sellers' own pages. No seller warrants them |
+| Interest | 0% | 8.65% | The benchmark rate of [State Bank of India](https://sbi.bank.in/web/interest-rates/interest-rates), which its home loans follow, from 15 December 2026 |
+
+The two marketplace listings stay in the file but not in the ends for years and cycles: the reseller
+types the terms and the page shows no date. They claim 1 and 10 years, and 2,000 cycles.
+
+Two things favour the battery. The price is for the battery alone, as no offer names installation or an
+inverter as included. And it is for each nominal kWh, because no seller states how much can be used.
+So a "no" is safe, and a sentence that says a battery can pay names both.
+
+**Your own offer** can take the place of the range: one price and one warranty. The sentence then speaks
+of that offer over its warranty. Cycles and interest keep their ranges.
 
 A higher price or interest only raises the cost, and more years or cycles only lower it. So the ends of
 the ranges show everything that can happen between them. They also join values that no single offer has,
@@ -57,7 +73,9 @@ it may still not pay, and the sentence then says what else it depends on.
 | At each price the run that saves most for its cost is chosen with hindsight | Yes. So a "no" is strong, and a "yes" only says that it can pay |
 | The ends of the ranges join values that no one offer has | Both ways: it is harder to get a "yes" or a "no" |
 | Cycles are counted on what the battery gives, not on what goes into it | Slightly yes |
-| Nothing is added for the price of fitting, repair or disposal unless the offers include it | Yes |
+| Nothing is added for fitting, an inverter, freight, repair or disposal | Yes |
+| The whole nominal capacity is taken as usable | Yes |
+| A battery holds as much at the end of its life as at the start | Yes |
 | The price does not rise with prices in general, and nor do tariffs | Unclear |
 
 The limits of the [simulator](simulator.md) apply too.

@@ -3,6 +3,7 @@
 import itertools
 import random
 import re
+from dataclasses import replace
 from fractions import Fraction
 from typing import Any
 
@@ -74,6 +75,7 @@ def test_yes_at_every_price_and_life() -> None:
     assert (found.verdict, found.figures, found.depends_on, found.turns) == ("yes", "yes", (), ())
     assert found.sentence == (
         "Yes. A home battery can pay for itself here, at every price and lifetime we looked at."
+        + CAVEAT
     )
 
 
@@ -113,6 +115,23 @@ def test_moving_the_car_is_part_of_what_a_battery_must_beat() -> None:
     )
 
 
+def test_the_saving_is_counted_from_the_cheapest_option_without_a_battery() -> None:
+    """Rs 16,000 less than doing nothing, and only Rs 100 less than charging the car later."""
+    one = Results(
+        "one",
+        {"do nothing": BASE, "charge the car later": BASE - 1_590_000},
+        (BatteryRun(BASE - 1_600_000, 0),),
+    )
+    assert ask(one).verdict == "no"
+    # Rs 27,100 and Rs 11,000: the turning prices follow the Rs 11,000.
+    far = Results(
+        "one",
+        {"do nothing": BASE, "charge the car later": BASE - 1_610_000},
+        (BatteryRun(BASE - 2_710_000, 0),),
+    )
+    assert [t.rupees for t in ask(far).turns] == [22_000, None]
+
+
 def test_doing_nothing_alone_is_not_enough_to_compare_with() -> None:
     for without in ({}, {"do nothing": 1}):
         with pytest.raises(ValueError, match="more than doing nothing"):
@@ -129,23 +148,23 @@ def test_turning_points_are_given_at_both_ends_of_the_lifetime() -> None:
     ]
     assert found.sentence == (
         "It depends on the battery. It pays only below Rs 22,000 per kWh if it lasts 10 years, and "
-        "at every price we looked at if it lasts 15."
+        "at every price we looked at if it lasts 15." + CAVEAT
     )
 
 
 def test_each_end_of_the_lifetime_has_its_own_shape() -> None:
     assert ask(results(9000)).sentence == (
         "It depends on the battery. It pays at none of the prices we looked at if it lasts 10 "
-        "years, and only below Rs 27,000 per kWh if it lasts 15."
+        "years, and only below Rs 27,000 per kWh if it lasts 15." + CAVEAT
     )
     assert ask(results(12_000)).sentence == (
         "It depends on the battery. It pays only below Rs 24,000 per kWh if it lasts 10 years, and "
-        "at every price we looked at if it lasts 15."
+        "at every price we looked at if it lasts 15." + CAVEAT
     )
     wide = Range((1_000_000, 3_000_000), (10, 15), (100_000, 100_000), (0, 0))
     assert ask(results(9000), span=wide).sentence == (
         "It depends on the battery. It pays only below Rs 18,000 per kWh if it lasts 10 years, and "
-        "below Rs 27,000 if it lasts 15."
+        "below Rs 27,000 if it lasts 15." + CAVEAT
     )
 
 
@@ -159,10 +178,59 @@ def test_a_turning_price_is_rounded_up(saves: int, printed: int) -> None:
 
 def test_a_single_offer() -> None:
     offer = SPAN.offer(2_500_000, 12)
-    assert offer == Range((2_500_000, 2_500_000), (12, 12), SPAN.cycles, SPAN.interest)
+    assert offer == Range((2_500_000, 2_500_000), (12, 12), SPAN.cycles, SPAN.interest, own=True)
     assert ask(results(10_417), span=offer).verdict == "yes"
     assert ask(results(10_416), span=offer).verdict == "no"
     assert SPAN.offer(2_500_000, 12, cycles=4000).cycles == (4000, 4000)
+
+
+CAVEAT = (
+    " That counts the battery alone, with no installation or inverter, and takes all of its stated "
+    "size as usable."
+)
+
+
+def test_a_battery_that_can_pay_is_said_to_be_counted_in_its_favour() -> None:
+    assert ask(results(15_001)).sentence.endswith(CAVEAT)
+    assert ask(results(9000)).sentence.endswith(CAVEAT)
+    # Close to paying, with something unknown: said only where the figures say that it can pay.
+    assert ask(results(20_000, disputed=True)).sentence.endswith(CAVEAT)
+    assert "installation" not in ask(results(5000, disputed=True)).sentence
+    assert "installation" not in ask(results(100)).sentence
+
+
+def test_a_lifetime_that_no_seller_promises_is_said() -> None:
+    long = Range((2_000_000, 3_000_000), (5, 15), (100_000, 100_000), (0, 0))
+    found = ask(results(9000), span=replace(long, longest_assumed=True))
+    assert (
+        "only below Rs 27,000 per kWh if it lasts 15, which no seller promises." in found.sentence
+    )
+    assert "promises" not in ask(results(9000), span=long).sentence
+
+
+def test_a_visitors_offer_is_spoken_of_as_that_offer() -> None:
+    offer = SPAN.offer(2_500_000, 5)
+    assert (offer.price, offer.years, offer.own) == ((2_500_000, 2_500_000), (5, 5), True)
+    taken = " That takes its price as the whole cost, and all of its stated size as usable."
+    assert ask(results(30_000), span=offer).sentence == (
+        "Yes. Over the 5 years of its warranty, this offer can pay for itself here." + taken
+    )
+    assert ask(results(100), span=offer).sentence == (
+        "No. Over the 5 years of its warranty, this offer doesn't pay for itself here."
+    )
+    close = ask(results(30_000, missing=(gap("a tax"),)), span=offer)
+    assert close.margin is not None and close.margin < 2
+    assert close.sentence.startswith(
+        "It depends on what isn't in this bill: a tax. As billed here, this offer can pay over the "
+        "5 years of its warranty, but not if it saved"
+    )
+    used = Range((2_000_000, 3_000_000), (10, 15), (3000, 6000), (0, 1000)).offer(2_400_000, 10)
+    found = ask(results(14_000, discharged_wh=2_500_000), span=used)
+    assert found.turns == ()
+    assert found.sentence == (
+        "It depends on how many full charges it is rated for and on the interest rate, whether "
+        "this offer pays for itself over the 10 years of its warranty." + taken
+    )
 
 
 def test_interest_and_cycles_are_named_when_they_matter() -> None:
@@ -171,7 +239,7 @@ def test_interest_and_cycles_are_named_when_they_matter() -> None:
     assert found.depends_on == ("cycles", "interest")
     assert found.sentence == (
         "It depends on the battery. It pays only below Rs 24,000 per kWh if it lasts 10 years. It "
-        "also depends on how many full charges it is rated for and on the interest rate."
+        "also depends on how many full charges it is rated for and on the interest rate." + CAVEAT
     )
 
 
@@ -180,7 +248,7 @@ def test_every_reading_has_to_agree() -> None:
     assert ask(results(0, "a"), results(100, "b")).verdict == "no"
     found = ask(results(16_000, "a"), results(0, "b"))
     assert (found.verdict, found.depends_on) == ("depends", ("reading",))
-    assert found.sentence == "It depends on how the solar rules are read."
+    assert found.sentence == "It depends on how the solar rules are read." + CAVEAT
 
 
 @pytest.mark.parametrize(
@@ -224,7 +292,7 @@ def test_a_yes_that_stands_says_how_far_the_saving_may_fall() -> None:
     assert found.margin == Fraction(13, 5)
     assert found.sentence == (
         "Yes. A home battery can pay for itself here, at every price and lifetime we looked at. "
-        "Not in this bill: a tax. It would still pay if it saved only 39% as much."
+        "Not in this bill: a tax. It would still pay if it saved only 39% as much." + CAVEAT
     )
 
 
@@ -247,7 +315,7 @@ def test_a_close_call_depends_on_what_is_missing() -> None:
     found = ask(results(20_000, missing=(gap("a tax"),)))
     assert found.sentence == (
         "It depends on what isn't in this bill: a tax. As billed here, a battery can pay, but not "
-        "if it saved 25% less."
+        "if it saved 25% less." + CAVEAT
     )
     found = ask(results(6600, missing=(gap("a tax"),)))
     assert found.sentence.endswith("but it would only have to save a little more.")
@@ -272,7 +340,7 @@ def test_a_disputed_rule_read_one_way_only_is_held_to_the_same_margin() -> None:
     # With both sets of rules run, they are two readings and nothing is in dispute.
     old = results(16_000, "old", scheme="kerala-2020-net-metering", disputed=True)
     new = results(16_000, "new", scheme="kerala-2025-net-metering", disputed=True)
-    assert ask(old, new).sentence.endswith("we looked at.")
+    assert ask(old, new).sentence.endswith("we looked at." + CAVEAT)
 
 
 def test_with_nothing_unknown_a_close_answer_stands() -> None:
@@ -284,7 +352,7 @@ def test_what_is_missing_is_still_named_beside_turning_points() -> None:
     found = ask(results(11_000, missing=(gap("a tax"),)))
     assert found.depends_on == ("price", "years")
     assert found.margin is None
-    assert found.sentence.endswith("if it lasts 15. Also not in this bill: a tax.")
+    assert found.sentence.endswith("if it lasts 15. Also not in this bill: a tax." + CAVEAT)
 
 
 def test_made_up_parts_are_said() -> None:

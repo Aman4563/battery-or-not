@@ -22,8 +22,9 @@ The [rules for using real homes](docs/real-homes.md) are fixed, but no real home
 
 The bill calculator, the simulator and the simple rules are also written in TypeScript, for a page to run
 in the browser. There is no page yet. Code that turns yearly costs into
-[one sentence](docs/answer.md), yes, no or "it depends", is there too. It needs offers for batteries,
-which the project doesn't hold yet, so it says nothing about a real tariff.
+[one sentence](docs/answer.md), yes, no or "it depends", is there too. It weighs that against
+[what sellers ask](src/batteryornot/what_sellers_ask.json) for a battery. No sentence about a real tariff
+has been produced yet.
 
 This is not financial advice.
 
