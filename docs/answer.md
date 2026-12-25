@@ -77,8 +77,9 @@ small fee. So the contract comes before the battery:
    slowly.
 2. If it still pays the second charge in some month, we look at one more contract: the smallest whole kW
    that ends this charge all year.
-3. If the home without a battery is cheaper on it, every run is billed on that contract, with a battery and
-   without one. The sentence says so, and gives both yearly bills.
+3. If the home without a battery is cheaper on it, under every reading of the solar rules, every run is
+   billed on that contract, with a battery and without one. The sentence says so, and gives both yearly
+   bills.
 
 This leaves out:
 
