@@ -1,12 +1,12 @@
 # The planner against the simple rules: setup
 
-This page says how the planner is compared with the simple rules, and how that will decide whether a learned
-policy is tried. [Rules in force](#rules-in-force) is what holds now. Below it is the history: the first
-setup and every later change, with what was known when each was written.
+This page says how the planner is compared with the simple rules. [Rules in force](#rules-in-force) is what
+holds now. Below it is the history: the first setup and every later change, with what was known when each was
+written.
 
 ## Rules in force
 
-As of 24 December 2026, after the [fifth correction](#fifth-correction-24-december-2026).
+As of 26 December 2026, after the [seventh correction](#seventh-correction-26-december-2026).
 
 **What has been run.** Version 1 of the forecast, on two made-up homes. That was a rehearsal. It decides
 nothing, and its figures are not published. There are also 14 records for Kerala, made on the same homes
@@ -17,31 +17,24 @@ be reported. No more runs are made on made-up homes, and the script refuses othe
 last 7 complete days. Neither is tuned. A version that plans for several possible days at once isn't built.
 
 **Homes.** Real ones only, under [the rules for real homes](real-homes.md): one year, April 2020 to March
-2021, which is a Covid year. The simple rules are tuned on the tuning homes, and the decision is made on
-the validation homes. The test homes are opened once, at the end.
+2021, which is a Covid year. [Eleven homes](data-profile.md) can be used. The simple rules are tuned on the 7
+tuning homes. The other four, 1 validation home and 3 test homes, are opened together, once, at the end.
 
 **What is compared.** Each home has a car, and battery wear costs ₹4 a kWh. The gain is the cost of the
-best tuned rule less that of the planner, averaged over all the validation homes. The cost is the yearly
-bill, the wear, and the energy that a car missed at ₹25 a kWh. There are four arms: Kerala with net
-metering, Kerala with net billing, Bihar and Maharashtra. Each is run under every reading of its solar
-rules. These arms and readings are fixed.
+best tuned rule less that of the planner. The cost is the yearly bill, the wear, and the energy that a car
+missed at ₹25 a kWh. There are four arms: Kerala with net metering, Kerala with net billing, Bihar and
+Maharashtra. Each is run under every reading of its solar rules. These arms and readings are fixed. All of it
+is repeated with every home's use moved one hour earlier and one hour later. That is only described.
 
-**The threshold.** A gain of at least ₹500 a year, or at least 3% of the best tuned rule's cost.
+**What is said about it.** All eleven homes are case studies. Each is shown by itself, without intervals, and
+nothing is said about homes in general.
 
-**The decision about the learned policy:**
-
-| What the validation homes show | Then |
-|---|---|
-| Some arm reaches the threshold under every reading, all with the same forecast | It is tried in full |
-| No arm reaches it under any reading, with either forecast | It is skipped |
-| Anything else | "Depends on the reading": only a 15-minute trial |
-
-If the data on real homes can't be had, this stays undecided and the learned policy stays closed.
+**The learned policy isn't part of this release.** Seven homes to train on and one to decide by are too few to
+judge it. How it was to be decided is in the [seventh correction](#seventh-correction-26-december-2026).
 
 **Still open.** For real homes: which dated tariff file of each arm is applied to their year, the size of
-the battery, the size of the solar plant, the connected load, the car stays and the weather. Also how
-many homes are run. All of it, the tariff files and the battery included, is fixed here before the first
-run.
+the battery, the size of the solar plant, the connected load, the car stays and the weather. All of it, the
+tariff files and the battery included, is fixed here before the first run.
 
 ## The first setup
 
@@ -309,6 +302,42 @@ year. The size of the battery is open too. Both are fixed before the first run.
 
 **A smaller set of homes** is taken in hash order within each group and city, and not only within each
 city, so that no group can disappear.
+
+## Sixth correction, 26 December 2026
+
+Written after the readings of the tuning homes were seen, and before any cost, tariff or planner had touched a
+real home.
+
+**The year isn't whole.** The third correction called April 2020 to March 2021 the only whole settlement year
+in the data. There is no other, but six days of it are missing, and in Mathura it ends on 20 February 2021.
+[The rules for real homes](real-homes.md#changes) changed once because of this.
+
+**The time of day.** The stamps of the real homes can be wrong by an hour and more. So the comparison is
+repeated with every home's use moved one hour earlier and one hour later. That is only described, and decides
+nothing.
+
+## Seventh correction, 26 December 2026
+
+Written after it was known which homes can be used, and before any cost, tariff or planner had touched a real
+home.
+
+**The learned policy isn't part of this release.** Seven homes to train on and one to decide by are too few to
+judge it. So it is neither tried nor turned down, and no home is opened for it. Until now the rules in force
+said this. The gain is averaged over all the validation homes. The threshold is a gain of at least ₹500 a year,
+or at least 3% of the best tuned rule's cost. The decision about the learned policy:
+
+| What the validation homes show | Then |
+|---|---|
+| Some arm reaches the threshold under every reading, all with the same forecast | It is tried in full |
+| No arm reaches it under any reading, with either forecast | It is skipped |
+| Anything else | "Depends on the reading": only a 15-minute trial |
+
+**The homes that are kept apart.** The validation home was to be opened first, for that decision, and the test
+homes at the end. Now all four are opened together, once, at the end.
+
+**Case studies.** With fewer than 30 homes, each is reported as a case study. So the gain is no longer averaged
+over homes, but shown for each one by itself. Nothing is said about homes in general. How many homes are run
+was still open: it is all eleven.
 
 ## Results
 
