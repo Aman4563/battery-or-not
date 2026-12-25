@@ -38,7 +38,7 @@ MONTHS_PER_SCHEME = 1200
 """Priced months for each tariff and scheme, a home without solar counting as one."""
 METER_CASES = 300
 HOMES_PER_RULE = 8
-"""Each is one calendar month, so every rule is run for over 200 days."""
+"""Each is one to three calendar months, so every rule is run for over 200 days."""
 
 EPOCH = datetime(1970, 1, 1)
 
@@ -214,11 +214,12 @@ class Asks:
         return self.asked[self.at - 1]
 
 
-def random_year(name: str, first: datetime, rng: random.Random) -> HomeYear:
-    """One month."""
+def random_year(name: str, first: datetime, rng: random.Random, months: int = 1) -> HomeYear:
+    """Some whole months, one after another."""
     minutes = rng.choice((60, 60, 30, 15))
     per_hour = 60 // minutes
-    count = monthrange(first.year, first.month)[1] * 24 * per_hour
+    ahead = [first.year * 12 + first.month - 1 + k for k in range(months)]
+    count = sum(monthrange(at // 12, at % 12 + 1)[1] for at in ahead) * 24 * per_hour
     # Small homes too, so that months end near each number of units that a rule watches for.
     most = rng.choice((300, 600, 1000, 2500))
     load = tuple(rng.randrange(most // per_hour) for _ in range(count))
@@ -306,15 +307,27 @@ def scheme_home(tariff_id: str, index: int) -> Home:
     return Home("three_phase", 5000, 3000, scheme, on_time_of_day=True)
 
 
+# Runs over more than one month: across 31 March, where the bank is settled, and across December.
+# Only the Kerala tariff covers March 2026.
+SPANS = {
+    2: (datetime(2026, 12, 1), 2),
+    5: (datetime(2027, 1, 1), 3),
+    6: (datetime(2026, 3, 1), 2),
+}
+
+
 def run_cases() -> Iterator[Case]:
     rng = random.Random(8)  # noqa: S311
     for number, rule in enumerate((*RULES, None)):
         for index in range(HOMES_PER_RULE):
             tariff_id = tariff_ids()[(number + index) % len(tariff_ids())]
+            if index == 6:
+                tariff_id = "kerala-lt1"
             home = scheme_home(tariff_id, index)
             # Every third month is March, where the bank is settled.
             first = datetime(2027, 3, 1) if index % 3 == 0 else datetime(2026, 4 + index, 1)
-            made = random_year(f"{number}-{index}", first, rng)
+            first, months = SPANS.get(index, (first, 1))
+            made = random_year(f"{number}-{index}", first, rng, months)
             battery = random_battery(rng) if rule is None or rule.battery else NO_BATTERY
             solar_w = home.solar_w
             start = {"stored": 0, "taken": 0, "sent": 0}

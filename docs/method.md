@@ -91,7 +91,9 @@ No hand-worked case covers these:
 
 - A grid support charge that starts part way through a year, or a year that crosses a change of tariff
 - A two-month bill in Kerala, and the other items that a tariff file lists as left out
-- A whole year of twelve months
+- A whole year of twelve months, or a year that crosses December
+- Which homes a solar scheme refuses, by start date, plant size and load, and which readings `ways()`
+  lists. Python tests check these, and the random cases below check that TypeScript agrees
 
 The hand-worked bills were not compared with bills from the suppliers.
 

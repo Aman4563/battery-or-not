@@ -26,8 +26,11 @@ without one. Changing when the car charges is one of the options without. A tie 
 
 It depends, and the sentence says on what, if:
 
-- the answer changes with the price or the lifetime. It gives the two values that each change lies
-  between, taken from the range. Nothing is guessed between them
+- the answer changes with the price or the lifetime. A turning point is given as the two neighbouring
+  values of the range that it lies between. Nothing is guessed between them. One point is given for the
+  whole range only if the answer changes there at every value of the other and under every reading.
+  Otherwise the sentence gives the point at one value and says that it differs elsewhere. All the changes
+  are returned with the sentence
 - it changes with the way the rules are read
 - the solar rules are in dispute and only one set of them could be run, as for net billing in Kerala
 - the bill leaves out something that could change the answer. It is named, however small it may be

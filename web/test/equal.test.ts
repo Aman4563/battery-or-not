@@ -126,6 +126,7 @@ test("both engines say the same about every case", { timeout: 600_000 }, async (
   const readings = new Map<string, number>();
   const rules = new Map<string, number>();
   let line = 0;
+  let longer = 0;
   for await (const text of createInterface({ input: python.stdout, crlfDelay: Infinity })) {
     const one = JSON.parse(text);
     line += 1;
@@ -140,6 +141,8 @@ test("both engines say the same about every case", { timeout: 600_000 }, async (
       readings.set(key, (readings.get(key) ?? 0) + 1);
     }
     if (one.kind === "run") {
+      assert.ok(!("refused" in one.expect.score), `case ${line} has no bill to compare`);
+      if (one.expect.score.bills.length > 1) longer += 1;
       const name = one.rule?.name ?? "asked";
       rules.set(name, (rules.get(name) ?? 0) + one.made.load.length / (1440 / one.made.minutes));
     }
@@ -151,5 +154,6 @@ test("both engines say the same about every case", { timeout: 600_000 }, async (
   assert.ok([...readings.values()].every((n) => n >= 100));
   assert.equal(rules.size, 9, "not every rule");
   assert.ok([...rules.values()].every((days) => days >= 200), "too few days");
+  assert.ok(longer >= 27, "too few runs over more than one month");
   assert.ok(seen.meter! >= 300 && seen.tune === 1);
 });

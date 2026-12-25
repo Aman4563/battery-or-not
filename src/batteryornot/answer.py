@@ -132,7 +132,13 @@ def answer(
         car = all(min(one.without.values()) < one.without[DO_NOTHING.name] for one in results)
         sentence += ", but changing how the car charges does lower the cost." if car else "."
     else:
-        sentence = _depends(depends_on, turns, missing, life_unit)
+        others = {"price": lives, "life": prices}
+        points = [
+            _point(along, turns, len(results), len(others[along]), life_unit)
+            for along in ("price", "life")
+            if along in depends_on
+        ]
+        sentence = _depends(depends_on, "; ".join(points), missing)
     if simulated:
         sentence = f"With simulated {' and '.join(simulated)}: {sentence[0].lower()}{sentence[1:]}"
     return Answer(verdict, figures, tuple(depends_on), tuple(turns), missing, sentence)
@@ -159,23 +165,51 @@ def _check(results: Sequence[Results], prices: Sequence[int], lives: Sequence[in
                 raise ValueError("a cost is needed at every price and lifetime")
 
 
-def _depends(
-    depends_on: list[str], turns: list[Turn], missing: tuple[str, ...], life_unit: str
-) -> str:
+def _point(along: str, turns: list[Turn], readings: int, others: int, life_unit: str) -> str:
+    """Where the answer turns with the price or the lifetime. One point is given for the whole range
+    only if the answer changes there, once, at every value of the other and under every reading.
+    Otherwise the point is given for one value, and the sentence says so.
+    """
+    found: dict[tuple[str, int], list[tuple[int, int]]] = {}
+    for turn in turns:
+        if turn.along == along:
+            found.setdefault((turn.reading, turn.at), []).append((turn.low, turn.high))
+
+    def between(low: int, high: int) -> str:
+        if along == "price":
+            return f"between {_rupees(low)} and {_rupees(high)}"
+        return f"between {low} and {high} {life_unit}"
+
+    spans = list(found.values())
+    if (
+        len(spans) == readings * others
+        and len(spans[0]) == 1
+        and all(one == spans[0] for one in spans)
+    ):
+        return f"the turning point is {between(*spans[0][0])}"
+    single = sorted((key for key, span in found.items() if len(span) == 1), key=lambda k: k[1])
+    reading, at = single[len(single) // 2] if single else next(iter(found))
+    where = (
+        f"at a lifetime of {at} {life_unit}" if along == "price" else f"at a price of {_rupees(at)}"
+    )
+    if not single:
+        span = found[reading, at]
+        return f"{where} the answer changes more than once {between(span[0][0], span[-1][1])}"
+    here = [span for (_, value), span in found.items() if value == at]
+    # Another reading may not turn here, or not at the same place.
+    if len(here) < readings or any(span != here[0] for span in here):
+        where = f"under one way to read the rules {where}"
+    return (
+        f"{where} the turning point is {between(*found[reading, at][0])}, and it differs elsewhere "
+        "in the range"
+    )
+
+
+def _depends(depends_on: list[str], point: str, missing: tuple[str, ...]) -> str:
     parts = []
-    ranges: tuple[Along, ...] = ("price", "life")
-    varies = [along for along in ranges if along in depends_on]
+    varies = [along for along in ("price", "life") if along in depends_on]
     if varies:
         words = " and ".join({"price": "price", "life": "lifetime"}[along] for along in varies)
-        between = []
-        for along in varies:
-            low = min(turn.low for turn in turns if turn.along == along)
-            high = max(turn.high for turn in turns if turn.along == along)
-            if along == "price":
-                between.append(f"between {_rupees(low)} and {_rupees(high)}")
-            else:
-                between.append(f"between {low} and {high} {life_unit}")
-        point = f"the turning point is {', and '.join(between)}"
         parts.append((f"the battery's {words}", point))
     if "reading" in depends_on:
         parts.append(("how the solar rules are read", ""))

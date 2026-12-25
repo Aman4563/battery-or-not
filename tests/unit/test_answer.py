@@ -1,6 +1,7 @@
 """The one sentence about a battery. Every amount here is invented to reach a case."""
 
 import random
+import re
 from typing import Any
 
 import pytest
@@ -88,8 +89,47 @@ def test_turning_points_lie_between_neighbouring_values() -> None:
     lives = {(t.at, t.low, t.high) for t in found.turns if t.along == "life"}
     assert lives == {(6_000_000, 5, 10), (9_000_000, 5, 10), (12_000_000, 10, 15)}
     assert found.sentence == (
-        "It depends on the battery's price and lifetime: the turning point is between "
-        "Rs 90,000 and Rs 120,000, and between 5 and 15 years."
+        "It depends on the battery's price and lifetime: at a lifetime of 10 years the turning "
+        "point is between Rs 90,000 and Rs 120,000, and it differs elsewhere in the range; at a "
+        "price of Rs 90,000 the turning point is between 5 and 10 years, and it differs elsewhere "
+        "in the range."
+    )
+
+
+def test_one_turning_point_is_given_only_where_the_whole_range_shares_it() -> None:
+    prices, lives = (8_000_000, 9_000_000, 10_000_000), (10,)
+    found = answer(
+        [results(850_000, prices=prices, lives=lives)],
+        prices=prices,
+        lives=lives,
+        contract_w=5000,
+    )
+    assert found.sentence == (
+        "It depends on the battery's price: the turning point is between Rs 80,000 and Rs 90,000."
+    )
+
+
+def test_a_point_that_holds_under_one_reading_only_says_so() -> None:
+    prices, lives = (8_000_000, 9_000_000, 10_000_000), (10,)
+    readings = [results(850_000, "a", prices, lives), results(2_000_000, "b", prices, lives)]
+    found = answer(readings, prices=prices, lives=lives, contract_w=5000)
+    assert found.sentence == (
+        "It depends on the battery's price (under one way to read the rules at a lifetime of 10 "
+        "years the turning point is between Rs 80,000 and Rs 90,000, and it differs elsewhere in "
+        "the range), and on how the solar rules are read."
+    )
+
+
+def test_an_answer_that_changes_twice_is_not_given_as_one_point() -> None:
+    odd = Results(
+        "one",
+        {"do nothing": 100, "charge the car later": 100},
+        {"a": ((90,), (110,), (90,))},
+    )
+    found = answer([odd], prices=PRICES, lives=(5,), contract_w=5000)
+    assert found.sentence == (
+        "It depends on the battery's price: at a lifetime of 5 years the answer changes more than "
+        "once between Rs 60,000 and Rs 120,000."
     )
 
 
@@ -187,9 +227,10 @@ def test_items_from_every_reading_are_named_once() -> None:
 def test_missing_items_and_price_are_both_said() -> None:
     found = ask(results(1_000_000, missing=(gap("Duty"),)))
     assert found.sentence == (
-        "It depends on the battery's price and lifetime (in the bills as they are, the turning "
-        "point is between Rs 90,000 and Rs 120,000, and between 5 and 15 years), and on what the "
-        "bill leaves out: Duty."
+        "It depends on the battery's price and lifetime (in the bills as they are, at a lifetime "
+        "of 10 years the turning point is between Rs 90,000 and Rs 120,000, and it differs "
+        "elsewhere in the range; at a price of Rs 90,000 the turning point is between 5 and 10 "
+        "years, and it differs elsewhere in the range), and on what the bill leaves out: Duty."
     )
 
 
@@ -234,6 +275,34 @@ def test_every_reading_needs_every_option() -> None:
         ask()
     with pytest.raises(ValueError, match="with a battery"):
         ask(Results("a", a.without, {}))
+
+
+def check_points(
+    found: Answer, readings: int, prices: tuple[int, ...], lives: tuple[int, ...]
+) -> None:
+    """A point that the sentence gives must be true of the table."""
+    money = r"Rs (\d[\d,]*(?:\.\d+)?)"
+    shapes: tuple[tuple[str, str, int], ...] = (
+        ("price", rf"between {money} and {money}", len(lives)),
+        ("life", r"between (\d+) and (\d+) years", len(prices)),
+    )
+    for along, between, others in shapes:
+        turns = [t for t in found.turns if t.along == along]
+
+        def number(text: str, along: str = along) -> int:
+            value = float(text.replace(",", ""))
+            return round(value * 100) if along == "price" else int(value)
+
+        for clause in re.split(r"[:;(]", found.sentence):
+            match = re.search(rf"(at a .*? )?the turning point is {between}", clause)
+            if not match:
+                continue
+            given = number(match[2]), number(match[3])
+            if match[1] is None:
+                # One point for the whole range: every line changes there, and only there.
+                assert [(t.low, t.high) for t in turns] == [given] * (readings * others)
+            else:
+                assert given in {(t.low, t.high) for t in turns}
 
 
 def test_random_ranges_match_a_plain_count() -> None:
@@ -291,3 +360,4 @@ def test_random_ranges_match_a_plain_count() -> None:
             if turn.along == "life":
                 ends = [(j, i) for i, j in ends]
             assert pays[turn.reading, *ends[0]] != pays[turn.reading, *ends[1]]
+        check_points(found, len(readings), prices, lives)
