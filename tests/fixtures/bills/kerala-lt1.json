@@ -1081,5 +1081,155 @@
   "total": "155.60",
   "bank_after_wh": 0,
   "credit_after": "0"
+ },
+ {
+  "name": "50 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 50
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "50 x 3.35 = 167.50; fixed 130; rent 15; duty 10% of 167.50 = 16.75",
+  "lines": [
+   "167.50",
+   "130.00",
+   "15.00",
+   "16.75"
+  ],
+  "total": "329.25",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "100 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 100
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "167.50 + 50 x 4.25 = 212.50; fixed 175; rent 15; duty 10% of 380.00 = 38.00",
+  "lines": [
+   "167.50",
+   "212.50",
+   "175.00",
+   "15.00",
+   "38.00"
+  ],
+  "total": "608.00",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "150 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 150
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "380.00 + 50 x 5.35 = 267.50; fixed 205; rent 15; duty 10% of 647.50 = 64.75",
+  "lines": [
+   "167.50",
+   "212.50",
+   "267.50",
+   "205.00",
+   "15.00",
+   "64.75"
+  ],
+  "total": "932.25",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "200 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 200
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "647.50 + 50 x 7.20 = 360.00; fixed 215; rent 15; duty 10% of 1007.50 = 100.75",
+  "lines": [
+   "167.50",
+   "212.50",
+   "267.50",
+   "360.00",
+   "215.00",
+   "15.00",
+   "100.75"
+  ],
+  "total": "1338.25",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "300 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 300
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "300 x 6.75 = 2025.00; fixed 240; rent 15; duty 202.50",
+  "lines": [
+   "2025.00",
+   "240.00",
+   "15.00",
+   "202.50"
+  ],
+  "total": "2482.50",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "500 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 500
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "500 x 8.25 = 4125.00; fixed 285; rent 15; duty 412.50",
+  "lines": [
+   "4125.00",
+   "285.00",
+   "15.00",
+   "412.50"
+  ],
+  "total": "4837.50",
+  "bank_after_wh": 0,
+  "credit_after": "0"
  }
 ]

@@ -1,0 +1,66 @@
+[
+ {
+  "name": "Kerala 2025 rules: 101.235 unused units at Rs 2.79",
+  "tariff": "kerala-lt1",
+  "home": {"phase": "single_phase", "solar_kw": 3, "scheme": "kerala-2025-net-metering"},
+  "bank_wh": 101235,
+  "credit": "0",
+  "working": "Regulation 28.6: 101.235 x 2.79 = 282.44565, paid as 282.45",
+  "lines": ["-282.45"]
+ },
+ {
+  "name": "Kerala 2025 rules, solar from before them: Rs 3.08",
+  "tariff": "kerala-lt1",
+  "home": {"phase": "single_phase", "solar_kw": 3, "scheme": "kerala-2025-net-metering", "earlier_solar": true},
+  "bank_wh": 100000,
+  "credit": "0",
+  "working": "Regulation 28.6: 100 x 3.08 = 308.00",
+  "lines": ["-308.00"]
+ },
+ {
+  "name": "Kerala 2020 rules: the last rate found, Rs 3.26",
+  "tariff": "kerala-lt1",
+  "home": {"phase": "single_phase", "solar_kw": 3, "scheme": "kerala-2020-net-metering"},
+  "bank_wh": 100000,
+  "credit": "0",
+  "working": "Order on year-end rates, paragraph 45: 100 x 3.26 = 326.00",
+  "lines": ["-326.00"]
+ },
+ {
+  "name": "Kerala 2020 rules, the other reading: nothing is counted",
+  "tariff": "kerala-lt1",
+  "home": {"phase": "single_phase", "solar_kw": 3, "scheme": "kerala-2020-net-metering"},
+  "bank_wh": 100000,
+  "credit": "0",
+  "choices": {"unknown_year_end": "nothing"},
+  "working": "This year's rate was not found",
+  "lines": ["0"]
+ },
+ {
+  "name": "Kerala net billing: unused credit is paid",
+  "tariff": "kerala-lt1",
+  "home": {"phase": "single_phase", "solar_kw": 3, "scheme": "kerala-2025-net-billing"},
+  "bank_wh": 0,
+  "credit": "123.45",
+  "working": "Money already earned",
+  "lines": ["-123.45"]
+ },
+ {
+  "name": "Bihar: unused units lapse",
+  "tariff": "bihar-ds2",
+  "home": {"phase": "single_phase", "solar_kw": 3, "contract_kw": 3, "scheme": "bihar-2018-same-zone", "on_time_of_day": true},
+  "bank_wh": 100000,
+  "credit": "0",
+  "working": "Clause 8.1, second proviso: neither paid nor carried forward",
+  "lines": ["0"]
+ },
+ {
+  "name": "Maharashtra: unused units at Rs 2.82",
+  "tariff": "maharashtra-lt1b",
+  "home": {"phase": "single_phase", "solar_kw": 3, "scheme": "maharashtra-2019-net-metering"},
+  "bank_wh": 100000,
+  "credit": "0",
+  "working": "Order in Case No. 1/SM/2026, paragraph 13.4: 100 x 2.82 = 282.00",
+  "lines": ["-282.00"]
+ }
+]

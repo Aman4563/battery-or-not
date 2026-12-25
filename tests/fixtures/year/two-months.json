@@ -1,0 +1,30 @@
+[
+ {
+  "name": "Maharashtra: units carried into March, and the rest paid",
+  "tariff": "maharashtra-lt1b",
+  "home": {"phase": "single_phase", "solar_kw": 3, "scheme": "maharashtra-2019-net-metering"},
+  "months": [
+   {"month": "2027-02", "imported": {"09:00": 50}, "exported": {"09:00": 150}},
+   {"month": "2027-03", "imported": {"09:00": 60}, "exported": {}}
+  ],
+  "working": "February: 100 units left over, so no units billed; fixed 130 + 16% duty = 150.80. March: 60 of them used; 150.80 again. 31 March: 40 x 2.82 = 112.80 paid",
+  "bills": ["150.80", "150.80"],
+  "banks_wh": [100000, 40000],
+  "settlements": ["-112.80"],
+  "total": "188.80"
+ },
+ {
+  "name": "Bihar: units carried into March, and the rest lapse",
+  "tariff": "bihar-ds2",
+  "home": {"phase": "single_phase", "solar_kw": 3, "contract_kw": 3, "scheme": "bihar-2018-same-zone", "on_time_of_day": true},
+  "months": [
+   {"month": "2027-02", "imported": {}, "exported": {"09:00": 50}},
+   {"month": "2027-03", "imported": {"09:00": 20}, "exported": {}}
+  ],
+  "working": "Demand is billed at 75% of 3 kW, rounded up to 3 kW: 3 x 80 = 240 each month. 50 units banked, 20 used, 30 lapse",
+  "bills": ["240.00", "240.00"],
+  "banks_wh": [50000, 30000],
+  "settlements": ["0"],
+  "total": "480.00"
+ }
+]
