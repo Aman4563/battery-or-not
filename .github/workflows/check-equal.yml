@@ -17,7 +17,9 @@ jobs:
       max-parallel: 6
       matrix:
         run:
-          - "uv run --locked python check/kerala.py"
+          - "uv run --locked python check/close.py words && uv run --locked python check/close.py kerala"
+          - "uv run --locked python check/close.py bihar"
+          - "uv run --locked python check/cross.py"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
