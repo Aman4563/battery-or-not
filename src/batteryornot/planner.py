@@ -5,6 +5,7 @@ and the row of the fixed charge. At every step the next 36 hours are planned aga
 choice.
 """
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
@@ -617,9 +618,17 @@ def _hold(built: Built, picked: Picked) -> bool:
 def _schedule(steps: Sequence[Ahead], moves: Moves, found: Solution) -> Schedule:
     asked = zip(steps, moves.charge, moves.discharge, moves.car, strict=True)
     return {
-        step.start: Action(wh(found[charge] - found[discharge]), wh(found[car]))
+        step.start: Action(_moved(found[charge] - found[discharge]), wh(found[car]))
         for step, charge, discharge, car in asked
     }
+
+
+def _moved(kwh: float) -> int:
+    """What the battery is asked to do, in whole watt-hours. A charge is rounded up, since what it
+    adds is rounded down. Else a battery that is to be filled stays short of full. The solver is off
+    by up to a thousandth of a watt-hour, and that doesn't make another one.
+    """
+    return math.ceil(kwh * 1000 - 0.001) if kwh > 0 else wh(kwh)
 
 
 def _inside(stay: CarStay, end: int, run: Run) -> CarStay:

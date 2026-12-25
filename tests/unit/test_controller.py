@@ -30,10 +30,20 @@ from batteryornot.planner import (
     Proof,
     SameAsYesterday,
     _inside,
+    _moved,
     build,
 )
 from batteryornot.rules import DO_NOTHING, RULES, Rule, tune
-from batteryornot.sim import CAR_W, Action, Controller, View, score, simulate
+from batteryornot.sim import (
+    CAR_W,
+    Action,
+    Controller,
+    View,
+    after,
+    charge_most,
+    score,
+    simulate,
+)
 from batteryornot.solver import Lin, NoPlan, Problem, Solution, total
 from batteryornot.steps import Ahead, CarStay
 from batteryornot.tariff import NetMetering, load
@@ -66,6 +76,19 @@ def days_of(seed: int, *, cuts: float = 0.0, days: int = 30) -> HomeYear:
 def setting(tariff_id: str, scheme: str | None) -> Setting:
     home = Home("three_phase", 5000, 3000 if scheme else 0, scheme, on_time_of_day=True)
     return Setting(home, load(tariff_id), BATTERY, WEAR / 10_000)
+
+
+class Asked:
+    """Keeps what another controller asks for."""
+
+    def __init__(self, controller: Controller) -> None:
+        self.controller = controller
+        self.wishes: list[float] = []
+
+    def decide(self, view: View) -> Action:
+        action = self.controller.decide(view)
+        self.wishes += (action.battery_wh, action.car_wh)
+        return action
 
 
 class From:
@@ -150,6 +173,41 @@ def test_with_a_perfect_forecast_the_planner_is_no_dearer_than_any_rule(
     planned = cost(planner)
     assert planner.failures == 0
     assert planned <= best
+
+
+def test_a_planned_charge_adds_what_the_plan_counts_on() -> None:
+    """Whatever the loss, and whatever is missing. Until 26 December 2026 a charge was rounded to
+    the nearest watt-hour, while what it adds is rounded down. So it could add one too few.
+    """
+    for into in range(500, 1001):
+        battery = Battery(5000, 5000, into=into)
+        for missing in (1, 2, 3, 10, 249, 250, 1234, 2499):
+            asked = _moved(missing / into)
+            assert asked <= charge_most(battery, 5000 - missing, 60)
+            assert after(battery, 5000 - missing, asked) == 5000
+    # What it gives is rounded to the nearest. The simulator never lets it give more than it has.
+    assert [_moved(kwh) for kwh in (0.0, -0.0014, -0.0016, -2.5)] == [0, -1, -2, -2500]
+    # The solver is off by a little. That doesn't make another watt-hour.
+    assert _moved(2.5 + 1e-7) == 2500
+
+
+@pytest.mark.parametrize("forecast", [Known, SameAsYesterday, SimilarDays])
+def test_a_battery_that_the_planner_fills_gets_full(
+    forecast: type[Known | SameAsYesterday | SimilarDays],
+) -> None:
+    """Every hour uses 1.5 kWh, so each forecast is right, and the dear evening uses more than the
+    battery holds.
+    """
+    here = setting("kerala-lt1", None)
+    steps = 30 * 24
+    home = replace(days_of(0), load=(1500,) * steps, sun=(0,) * steps, cars=())
+    planner = Planner(here, Known(home, 0) if forecast is Known else forecast())
+    asked = Asked(planner)
+    run = simulate(home, BATTERY, 0, From(28, asked))
+    assert planner.failures == run.corrections == 0
+    assert max(run.stored) == BATTERY.capacity_wh
+    # What it asks for is a whole number already, so the simulator has nothing to round.
+    assert all(type(wish) is int for wish in asked.wishes)
 
 
 def another_future(home: HomeYear, cut: int, seed: int, load_most: int) -> HomeYear:
