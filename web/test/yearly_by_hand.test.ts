@@ -22,19 +22,26 @@ const ON_ITS_OWN = changed(FILL_WHEN_CHEAP, { car_from: null });
 /** One line of a bill in paise: tenths of a kWh, at a rate in ten-thousandths of a rupee. */
 const line = (tenths: number, rate: number): number => Math.round((tenths * rate) / 1000);
 
-/** The energy of a year, from the tenths of a kWh that each day takes at each of the three prices. */
-function energy(day_of: (day: number) => readonly [number, number, number]): number {
+/** Tenths of a kWh that a day takes at each of the three prices: cheap, dear and at night. */
+type Day = readonly [number, number, number];
+
+/** The energy of a year, from what each day takes. */
+function energy(day_of: (day: number) => Day): number {
   let [year, day] = [0, 0];
   for (const days of DAYS) {
     const month = [0, 0, 0];
-    for (let n = 0; n < days; n += 1, day += 1) day_of(day).forEach((tenths, i) => (month[i]! += tenths));
+    for (let n = 0; n < days; n += 1, day += 1)
+      day_of(day).forEach((tenths, i) => (month[i]! += tenths));
     year += line(month[0]!, CHEAP) + line(month[1]!, DEAR) + line(month[2]!, NIGHT);
   }
   return year;
 }
 
 /** A year in steps of an hour, from what each hour of a day uses and whether it has a grid. */
-function made(load_wh: (hour: number) => number, grid: (day: number, hour: number) => boolean): HomeYear {
+function made(
+  load_wh: (hour: number) => number,
+  grid: (day: number, hour: number) => boolean,
+): HomeYear {
   const hours = Array.from({ length: 365 * 24 }, (_, i) => [Math.floor(i / 24), i % 24] as const);
   return HomeYear({
     id: "by hand",
@@ -62,10 +69,12 @@ test("a year with power cuts", () => {
   // 75% of the contract is 2.25 kW, so three are begun. The home never draws more than 2.2.
   const fixed = 12 * 3 * A_KW;
   // Without a battery nothing is used in a cut: 2 kWh less on the first day, 1.2 less on the third.
-  const nothing = energy((day) => [[16, 40, 20], [16, 60, 20], [4, 60, 20]][day % 3] as [number, number, number]);
+  const idle: Day[] = [[16, 40, 20], [16, 60, 20], [4, 60, 20]];
+  const nothing = energy((day) => idle[day % 3]!);
   // The battery takes 4 kWh in each day and gives 3.2 back. On the first day 1.2 of them, and on the
   // third 1.2 as well, go into the cut. They were paid for, and take nothing off the bill.
-  const filled = energy((day) => [[56, 20, 20], [56, 28, 20], [44, 40, 20]][day % 3] as [number, number, number]);
+  const stored: Day[] = [[56, 20, 20], [56, 28, 20], [44, 40, 20]];
+  const filled = energy((day) => stored[day % 3]!);
   assert.equal(found.length, 1);
   assert.deepEqual(found[0]!.without, {
     "do nothing": {

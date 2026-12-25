@@ -631,7 +631,7 @@ def test_a_car_that_charges_slowly_needs_no_other_contract() -> None:
 def test_only_a_charge_on_demand_asks_for_another_contract(
     tariff_id: str, scheme: str | None
 ) -> None:
-    """The made-up home draws more than its 5 kW when the car charges at once."""
+    """The made-up home draws more than 3 kW when the car charges at once."""
     home = replace(home_on(scheme), contract_w=3000)
     found = yearly(home, SIZE, load(tariff_id), made_up(3), RUNS[:3])
     assert all((one.contract is not None) == (tariff_id == "bihar-ds2") for one in found)
