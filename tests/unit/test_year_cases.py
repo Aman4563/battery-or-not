@@ -70,6 +70,7 @@ def month_of_steps(case: dict[str, Any]) -> list[Step]:
 def test_hand_worked_meter_reading(case: dict[str, Any]) -> None:
     found = read_meter(month_of_steps(case), load(case["tariff"]))
     for name, amounts in (("imported", found.imported), ("exported", found.exported)):
-        by_start = {f"{b // 60:02}:{b % 60:02}": a for b, a in zip(found.bounds, amounts, strict=False) if a}
+        parts = zip(found.bounds, amounts, strict=False)
+        by_start = {f"{b // 60:02}:{b % 60:02}": a for b, a in parts if a}
         assert by_start == case[name]
     assert found.peak_w == case["peak_w"]
