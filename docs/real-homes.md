@@ -17,13 +17,34 @@ Ours are in [`files.json`](../src/batteryornot/data/files.json), and a file that
 refused. To use the eight files, unpack them into `.cache/homes/files`. **Until the sums are compared with
 the official ones, nothing worked out from the readings is a result.**
 
-**Time zone.** The code that reads them must find out and write down here which time the files are in, and
-turn it into Indian time. A reading that isn't marked as Indian time is refused, so plain UTC can't slip
-through. A file that is wrong about its own time would still get past this.
+**Time zone.** The files name none. A reading that isn't marked as Indian time is refused, so plain UTC
+can't slip through, and nothing is read before it is settled [which time the files are in](#what-the-files-mean).
+A file that is wrong about its own time would still get past this.
 
 **The year is April 2020 to March 2021, for every home.** Bills with solar are settled from April to
 March, and this is the only such year that the data holds in full. **It is a Covid year.** People were at
 home more than usual, so use may differ from other years. This is said beside every result.
+
+## What the files mean
+
+Which time the files are in, and what their columns mean, is found out from the tuning homes alone and
+from what CEEW says about its meters. **This table was written before any reading was opened.**
+
+| To find out | What is looked at | What would show it |
+|---|---|---|
+| Time | The grid's frequency on 5 April 2020, when people all over India switched off their lights from 21:00 to 21:09. There is one grid, so every meter sees the same | It was lowest at 20:49 and highest at 21:08 Indian time, [as reported then](https://ieefa.org/wp-content/uploads/2020/04/Power-System-Operator-Demonstrates-Fine-Art-of-Grid-Management_April-2020.pdf). In UTC that is 15:19 and 15:38. It must fit within 6 minutes, in both cities |
+| Time, in every file | The hour with the least use, December to February | From midnight to 5 in Indian time. From 18 to 23 in UTC |
+| Time, at the new year | The last row of a home in one year's file, and its first row in the next | Three minutes apart, if both files are in the same time |
+| `t_kWh` | Whether it ever falls, and how it compares with volts × amps × 3 minutes | The use of three minutes falls as often as it rises, and is a little less than volts × amps. A running total never falls |
+| No supply | [CEEW's report](https://www.ceew.in/sites/default/files/ceew-study-on-what-can-smart-meters-tell-us-report.pdf) shows a day on which the voltage "drops to zero" (annex 2) | Rows with zero volts and no use. Without such rows a missing row may be a cut, and nobody can tell |
+
+If the three lines about the time don't agree, it stays open and no home is screened.
+
+**How a row is read.** The code is [`meters.py`](../src/batteryornot/meters.py). A value that isn't a number
+is no value. Rows that came twice, overlap or disagree are all handed on, and the rules below decide what
+they are worth. A row that can't be placed stops the reading: one with too few or too many fields, or with
+a time that can't be read. So does a last row that is cut off. The message names the file and the line, and
+never what is in it, because the row may belong to a home that is kept apart.
 
 ## When a home is usable
 
@@ -137,4 +158,5 @@ the same weather.
 - **24 December 2026, later.** A smaller set of homes is taken within each group and city, and not only
   within each city. The list of what is open names the tariff file and the battery.
 - **25 December 2026.** The files are there, as a copy. The list of homes was made and committed before any
-  reading was opened. No rule changed.
+  reading was opened. After that, and still before any reading was opened, it was written down how the
+  time and the meaning of the columns will be found out. No rule changed.

@@ -5,7 +5,12 @@ A row may belong to a home that is kept apart until the end, so no message here 
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from math import isfinite
 from pathlib import Path
+from typing import NamedTuple
+
+from batteryornot.real_homes import INDIA, Reading
 
 READINGS = (
     "x_Timestamp",
@@ -18,6 +23,10 @@ READINGS = (
 """The columns of a file with a row for every three minutes."""
 DAYS = ("meter", "Date", "t_kWh")
 """The columns of a file with a row for every day."""
+MINUTES = 3
+"""How long one row lasts."""
+FILE_TIME: timezone | None = None
+"""Which time the files are in. That isn't settled yet, so nothing can be read."""
 
 
 class Refused(ValueError):
@@ -64,3 +73,67 @@ def names(path: Path) -> Names:
         else:
             found.add(fields[at])
     return Names(frozenset(found), left_out)
+
+
+class Row(NamedTuple):
+    """One row with readings, as it stands in the file. None where there is no number."""
+
+    meter: str
+    at: datetime
+    """Without a time zone, because the files name none."""
+    kwh: float | None
+    volts: float | None
+    amps: float | None
+    hertz: float | None
+
+
+def _number(text: str) -> float | None:
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if isfinite(value) else None
+
+
+def _time(text: str) -> datetime | None:
+    """Only times like 2020-05-01 00:03:00 are read. Anything else would be a guess."""
+    try:
+        at = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return at if len(text) == 19 and at.tzinfo is None else None
+
+
+def rows(path: Path) -> Iterator[Row]:
+    """The rows of a file with readings, in the file's order. Nothing is mended or left out.
+
+    A value that isn't a number is no value. A row that can't be placed stops the reading, because
+    leaving it out in silence would hide a fault in the file or in this code.
+    """
+    lines = _lines(path)
+    first = next(lines, None)
+    if not first or tuple(first) != READINGS:
+        raise Refused(f"{path.name}: this header isn't known")
+    for number, fields in enumerate(lines, 2):
+        if not fields or len(fields) != len(READINGS) or fields[-1] in ("", "meter"):
+            raise Refused(f"{path.name}, line {number}: this row isn't whole")
+        time, *values, meter = fields
+        at = _time(time)
+        if at is None:
+            raise Refused(f"{path.name}, line {number}: this time can't be read")
+        yield Row(meter, at, *map(_number, values))
+
+
+def read(path: Path, zone: timezone | None = FILE_TIME) -> Iterator[tuple[str, Reading]]:
+    """Each meter's name with a reading in Indian time, in the file's order.
+
+    Rows that came twice, overlap or disagree are all handed on. The rules in real_homes.py decide
+    what they are worth.
+    """
+    if zone is None:
+        raise Refused("it isn't settled yet which time the files are in")
+    for row in rows(path):
+        start = row.at.replace(tzinfo=zone).astimezone(INDIA)
+        wh = None if row.kwh is None else row.kwh * 1000
+        supply = None if row.volts is None else row.volts > 0
+        yield row.meter, Reading(start, MINUTES, wh, supply)
