@@ -73,6 +73,18 @@ export function Choices(given: Partial<Choices> = {}): Choices {
   };
 }
 
+/** One reading in words. */
+export function in_words(choices: Choices): string {
+  const plain = (value: string): string => value.replaceAll("_", " ");
+  return (
+    `solar units cancel ${choices.cancel_first} hours first; ` +
+    `unknown year-end rate: ${plain(choices.unknown_year_end)}; ` +
+    `grid support charge: ${plain(choices.grid_support)}; ` +
+    `banking charge in March: ${plain(choices.march_charge)}; ` +
+    `units kept from: ${plain(choices.kept_from)}`
+  );
+}
+
 /** What a solar home carries from one bill to the next. */
 export type Bank = { wh: number; paise: number };
 

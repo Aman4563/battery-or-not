@@ -1,0 +1,159 @@
+// What a year costs one home, without a battery and with one, under every reading of its rules, as
+// `yearly.py` works it out. `answer.ts` takes these costs and says whether a battery pays. The price
+// of the battery is not in them, and neither is its wear.
+
+import type { Option, Results } from "./answer.ts";
+import { in_words, scheme_of, ways, year, type Home } from "./bill.ts";
+import { NO_BATTERY, type Battery, type HomeYear } from "./home.ts";
+import { date_of, naive, parts } from "./meter.ts";
+import { check, sum } from "./num.ts";
+import {
+  CAR_LATER,
+  CAR_TIMES,
+  changed,
+  DO_NOTHING,
+  DRAWS,
+  EXPORT_AT_PEAK,
+  FILL_AND_EXPORT,
+  FILL_WHEN_CHEAP,
+  SAVE_FOR_PEAK,
+  STORE_SUN,
+  UNITS,
+  WATCH_UNITS,
+  type Rule,
+  type Window,
+} from "./rules.ts";
+import { discharged_wh, missed_car_cost, months, simulate } from "./sim.ts";
+import type { Tariff } from "./tariff.ts";
+
+/** The hours that matter under one set of prices or solar rules. */
+type Hours = {
+  /** When the car may start, after the dear evening. */
+  car_from: number | null;
+  evening: Window;
+  cheap: Window;
+};
+
+const [AT_ONCE, TEN, ELEVEN, MIDNIGHT] = CAR_TIMES as [null, number, number, number, number];
+
+/** Kerala's prices by time of day. */
+const KERALA: Hours = { car_from: TEN, evening: [18 * 60, 22 * 60], cheap: [6 * 60, 18 * 60] };
+/** Kerala's 2025 solar rules, where the evening ends at 23:30. */
+const KERALA_SOLAR: Hours = {
+  car_from: MIDNIGHT,
+  evening: [18 * 60, 24 * 60],
+  cheap: [6 * 60, 18 * 60],
+};
+const BIHAR: Hours = { car_from: ELEVEN, evening: [17 * 60, 23 * 60], cheap: [9 * 60, 17 * 60] };
+/** The evening and the night cost the same there, so nothing is gained by waiting for the night. */
+const MAHARASHTRA: Hours = {
+  car_from: AT_ONCE,
+  evening: [17 * 60, 6 * 60],
+  cheap: [9 * 60, 17 * 60],
+};
+
+const at = (rule: Rule, hours: Hours): Rule =>
+  changed(rule, {
+    car_from: hours.car_from,
+    give: hours.evening,
+    fill: rule.fill ? hours.cheap : null,
+  });
+
+/** Every run of an answer, in the order of `yearly.py`, which says how they were chosen. */
+export const RUNS: readonly Rule[] = [
+  // Without a battery: every way to move the car's charge that a run below has as well.
+  DO_NOTHING,
+  ...CAR_TIMES.slice(1).map((car_from) => changed(CAR_LATER, { car_from })),
+  changed(CAR_LATER, { car_from: null, spread_car: true }),
+  ...DRAWS.slice(1).map((draw_most_w) =>
+    changed(CAR_LATER, { car_from: BIHAR.car_from, give: BIHAR.evening, draw_most_w }),
+  ),
+  // With one: spare sun, whatever the hour, with the car at each of its times.
+  ...CAR_TIMES.slice(0, 4).map((car_from) => changed(STORE_SUN, { car_from })),
+  changed(STORE_SUN, { spread_car: true }),
+  // The hours of each tariff, with and without a fill from the grid and a sale in the evening.
+  ...[KERALA, KERALA_SOLAR, BIHAR, MAHARASHTRA].flatMap((hours) =>
+    [SAVE_FOR_PEAK, EXPORT_AT_PEAK, FILL_WHEN_CHEAP, FILL_AND_EXPORT].map((rule) =>
+      at(rule, hours),
+    ),
+  ),
+  // Bihar's charge on the highest draw of the month.
+  ...[SAVE_FOR_PEAK, FILL_WHEN_CHEAP].flatMap((rule) =>
+    DRAWS.slice(1).map((draw_most_w) => changed(at(rule, BIHAR), { draw_most_w })),
+  ),
+  // A fill that leaves room for the sun.
+  ...[50, 25].map((fill_to_percent) =>
+    changed(at(FILL_WHEN_CHEAP, KERALA_SOLAR), { fill_to_percent }),
+  ),
+  // Kerala's limit of 250 units a month, above which its prices by time of day begin.
+  changed(at(FILL_WHEN_CHEAP, KERALA), { units: UNITS[0]! }),
+  ...[KERALA, KERALA_SOLAR].map((hours) => changed(at(WATCH_UNITS, hours), { net_units: true })),
+];
+
+export const name_of = (rule: Rule): string =>
+  rule.name === DO_NOTHING.name ? rule.name : `${rule.name}: ${rule.settings}`;
+
+/** What every run costs from 1 April to 31 March, under each reading that `ways` gives. */
+export function yearly(
+  home: Home,
+  battery: Battery,
+  tariff: Tariff,
+  home_year: HomeYear,
+  runs: readonly Rule[] = RUNS,
+): Results[] {
+  check_year(home_year);
+  if (battery.capacity_wh <= 0 || battery.power_w <= 0)
+    throw new Error("A battery needs a size and a power above zero.");
+  const start = parts(home_year.start);
+  const readings = ways(home, tariff, date_of(start.year, start.month));
+  // Without a solar scheme nothing may be sent to the grid.
+  const kept = runs
+    .filter((rule) => home.scheme !== null || !rule.export)
+    .map((rule) => {
+      const run = simulate(home_year, rule.battery ? battery : NO_BATTERY, home.solar_w, rule);
+      return {
+        rule,
+        months: months(run, tariff),
+        missed_paise: missed_car_cost(run.missed_car_wh),
+        discharged_wh: discharged_wh(run),
+      };
+    });
+
+  return readings.map(([way, choices]): Results => {
+    const without: Record<string, Option> = {};
+    const with_battery: Option[] = [];
+    let missing: Results["missing"] = [];
+    for (const one of kept) {
+      const { bills, total } = year(one.months, way, tariff, choices);
+      const option = {
+        cost: check(total + one.missed_paise),
+        billed_wh: sum(bills.map((bill) => bill.billed_wh)),
+        discharged_wh: one.discharged_wh,
+      };
+      if (one.rule.battery) with_battery.push(option);
+      else without[name_of(one.rule)] = option;
+      // The same gaps in every month: they go by the home and the scheme.
+      missing = bills[0]!.missing;
+    }
+    const scheme = scheme_of(way, tariff);
+    return {
+      reading: scheme ? `${scheme.id}: ${in_words(choices)}` : "no solar",
+      without,
+      battery: with_battery,
+      missing,
+      scheme: way.scheme,
+      disputed: scheme?.status.state === "disputed",
+      rules: scheme?.plain ?? null,
+      left_out: scheme?.left_out ?? null,
+    };
+  });
+}
+
+function check_year({ start, minutes, load }: HomeYear): void {
+  const first = parts(start);
+  const from_april = start === naive(first.year, 4, 1);
+  if (!from_april || start + minutes * load.length !== naive(first.year + 1, 4, 1))
+    throw new Error(
+      "The home's year has to run from 1 April to 31 March, when solar units are settled.",
+    );
+}
