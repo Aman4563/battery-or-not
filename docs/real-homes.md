@@ -64,8 +64,8 @@ This was not written down before, so it weighs less. It is about the same 50 hom
 within 18 minutes starts between 19:54 and 21:24 in 38 of 39 homes. In UTC that would be near 15:19. In the
 other home it is the second largest. This is one evening, in the two files from 2020. The other years hang on
 it through the grid: its average day in the 18 days before and after each new year fits best when it is
-moved by 6 minutes at most, and it doesn't fit at all when moved by five and a half hours. So everything
-points to Indian time.
+moved by 6 minutes at most, and it doesn't fit at all when moved by five and a half hours. So the grid points
+to Indian time. The quietest hours do too, except in the one file above, which fits neither.
 
 **How right the stamps are.** Not very, which matters for prices that change by the hour. On that evening
 they were between 55 minutes early and 35 minutes late, and in the middle 8 minutes late. The error isn't
