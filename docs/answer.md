@@ -26,9 +26,9 @@ any seller or battery. The ends are worked out from that file by [code](../src/b
 
 | | From | To | Where it comes from |
 |---|---|---|---|
-| Price per kWh | Rs 13,086 | Rs 22,070 | The lowest and highest offer with tax included. The three offers without tax lie inside this once 18% GST is added |
+| Price per kWh | Rs 12,500 | Rs 22,070 | The lowest and highest offer with tax included. The three offers without tax lie inside this once 18% GST is added |
 | Years | 5 | 15 | Five is the warranty of every seller who states one on its own page. Fifteen is our assumption, in the battery's favour: 6,000 claimed cycles at one a day would be 16 years, and no seller promises that |
-| Full cycles | 3,000 | 6,000 | Claimed on the sellers' own pages. No seller warrants them |
+| Full cycles | 2,400 | 6,000 | Claimed on the sellers' own pages. No seller warrants them |
 | Interest | 0% | 8.65% | The benchmark rate of [State Bank of India](https://sbi.bank.in/web/interest-rates/interest-rates), which its home loans follow, from 15 December 2026 |
 
 The two marketplace listings stay in the file but not in the ends for years and cycles: the reseller

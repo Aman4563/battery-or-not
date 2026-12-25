@@ -460,6 +460,10 @@ class Missing(Model):
     item: str
     plain: str | None = None
     """The item in everyday words, for the sentence. Given if it could change an answer."""
+    margin: str | None = None
+    """How many times as much a battery's saving must be off for this item to turn an answer, for
+    an item that is smaller than most. None takes the margin that every unknown is held to.
+    """
     only: Literal["homes_without_solar"] | None = None
     """The homes that the item is about, where it isn't every home."""
     about: Literal["duty", "year_end", "subsidy", "grid_support", "other"]

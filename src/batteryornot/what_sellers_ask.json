@@ -1,6 +1,6 @@
 {
  "title": "What sellers ask for home batteries",
- "note": "Web list prices and sellers' own words, read on the date shown. Not a recommendation of any seller or battery. Each price is for the battery alone: no page names installation or an inverter as included. No page states how much of the capacity can be used, so prices are per nominal kWh.",
+ "note": "Web list prices and sellers' own words, read on the date shown. Not a recommendation of any seller or battery. Each price is for the battery alone: no page names installation or an inverter as included. No page states a usable capacity, so prices are per nominal kWh. The depths of discharge that some pages name are used to count their cycle claims.",
  "gst_percent": 18,
  "marketplace_reason": "On a marketplace listing the reseller types the terms and the page shows no date, so its warranty and cycles are left out of the ends of the range.",
  "longest_years": {
@@ -27,8 +27,14 @@
    "warranty_years": 5,
    "warranty_words": "Warranty: 5 Years",
    "cycles": [
-    3500,
-    6000
+    {
+     "claimed": 3500,
+     "depth_percent": null
+    },
+    {
+     "claimed": 6000,
+     "depth_percent": null
+    }
    ],
    "cycle_words": "3500/6000",
    "marketplace": false
@@ -46,8 +52,39 @@
    "warranty_years": 5,
    "warranty_words": "5 YEAR WARRANTY",
    "cycles": [
-    3500,
-    6000
+    {
+     "claimed": 3500,
+     "depth_percent": null
+    },
+    {
+     "claimed": 6000,
+     "depth_percent": null
+    }
+   ],
+   "cycle_words": "3500/6000",
+   "marketplace": false
+  },
+  {
+   "seller": "Aqueouss",
+   "model": "2.56kWh inverter battery 12.8V 200Ah",
+   "link": "https://aqueouss.in/products/12-8v-200ah-inverter-lifepo4-battery/",
+   "read_on": "2026-12-25",
+   "kwh": "2.56",
+   "kwh_basis": "nominal, stated",
+   "price": "31999",
+   "gst": "included",
+   "price_words": "Base Price (Excluding GST) ₹27,117.80; GST (18%) ₹4,881.20",
+   "warranty_years": 5,
+   "warranty_words": "Warranty: 5 Years",
+   "cycles": [
+    {
+     "claimed": 3500,
+     "depth_percent": null
+    },
+    {
+     "claimed": 6000,
+     "depth_percent": null
+    }
    ],
    "cycle_words": "3500/6000",
    "marketplace": false
@@ -81,8 +118,14 @@
    "warranty_years": 5,
    "warranty_words": "Warranty: 5 Years",
    "cycles": [
-    3000,
-    3500
+    {
+     "claimed": 3000,
+     "depth_percent": 80
+    },
+    {
+     "claimed": 3500,
+     "depth_percent": 80
+    }
    ],
    "cycle_words": "3000-3500 at 80% DoD",
    "marketplace": false
@@ -117,7 +160,8 @@
    "warranty_words": "Standard — 5-Year Full Warranty",
    "cycles": [],
    "cycle_words": null,
-   "marketplace": false
+   "marketplace": false,
+   "other_warranty": "8 years' full warranty for 20% more, or 6 months on the hardware for 7% less"
   },
   {
    "seller": "Lion Battery",
@@ -132,7 +176,10 @@
    "warranty_years": null,
    "warranty_words": "no warranty stated",
    "cycles": [
-    4000
+    {
+     "claimed": 4000,
+     "depth_percent": null
+    }
    ],
    "cycle_words": "4000+",
    "marketplace": false
@@ -150,7 +197,10 @@
    "warranty_years": 5,
    "warranty_words": "5 Year Warranty",
    "cycles": [
-    3000
+    {
+     "claimed": 3000,
+     "depth_percent": 90
+    }
    ],
    "cycle_words": "over 3000 at 90% DoD",
    "marketplace": false
@@ -184,7 +234,10 @@
    "warranty_years": 1,
    "warranty_words": "Warranty 1 Year",
    "cycles": [
-    2000
+    {
+     "claimed": 2000,
+     "depth_percent": 90
+    }
    ],
    "cycle_words": "2000",
    "marketplace": true

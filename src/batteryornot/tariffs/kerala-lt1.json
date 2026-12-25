@@ -684,9 +684,11 @@
     },
     {
       "item": "Fuel surcharge",
+      "plain": "the fuel surcharge",
+      "margin": "1.25",
       "about": "other",
       "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
-      "could_change_answer": false,
+      "could_change_answer": true,
       "searched_on": "2026-12-23",
       "cite": []
     },

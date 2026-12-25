@@ -128,6 +128,8 @@ export type Missing = {
   about: "duty" | "year_end" | "subsidy" | "grid_support" | "other";
   could_change_answer: boolean;
   above_load_kw: number | null;
+  /** A margin of its own, for an item that is smaller than most. */
+  margin: string | null;
   /** The homes that the item is about, where it isn't every home. */
   only: "homes_without_solar" | null;
 };
@@ -301,6 +303,7 @@ export function parse_tariff(given: Raw): Tariff {
       ...m,
       above_load_kw: m.above_load_kw ?? null,
       only: m.only ?? null,
+      margin: m.margin ?? null,
     })),
   };
 }

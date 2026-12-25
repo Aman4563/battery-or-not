@@ -249,12 +249,12 @@ def test_missing_items() -> None:
     assert found == {
         ("bihar-ds2", "subsidy", True, None),
         ("bihar-ds2", "duty", True, None),
+        ("bihar-ds2", "other", True, None),
         ("bihar-ds2", "other", False, None),
         ("kerala-lt1", "other", True, None),
-        ("kerala-lt1", "other", False, None),
         ("kerala-lt1", "year_end", True, None),
         ("maharashtra-lt1b", "grid_support", True, 10),
-        ("maharashtra-lt1b", "other", False, None),
+        ("maharashtra-lt1b", "other", True, None),
     }
     assert [len(t.load(i).missing) for i in IDS] == [5, 3, 2]
 

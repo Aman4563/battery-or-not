@@ -74,7 +74,10 @@ def billed(
     found = bill(readings, home, tariff, bank, choices)
     shown = plain(found) | {"total": found.total}
     shown["missing"] = [
-        {k: gap[k] for k in ("item", "about", "could_change_answer", "above_load_kw", "only")}
+        {
+            k: gap[k]
+            for k in ("item", "about", "could_change_answer", "above_load_kw", "only", "margin")
+        }
         for gap in shown["missing"]
     ]
     return {"bill": shown, "settled": plain(settle(found.bank, home, tariff, choices))}

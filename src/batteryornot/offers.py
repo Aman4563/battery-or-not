@@ -19,6 +19,14 @@ class Seen(Model):
     read_on: date
 
 
+class Claim(Model):
+    """Full cycles that a page claims, and the depth of discharge that it claims them at."""
+
+    claimed: int = Field(ge=1, strict=True)
+    depth_percent: int | None = Field(ge=1, le=100, strict=True)
+    """None where the page names no depth. The claim is then taken at full depth."""
+
+
 class Offer(Seen):
     seller: str
     model: str
@@ -31,10 +39,16 @@ class Offer(Seen):
     price_words: str
     warranty_years: int | None = Field(ge=1, strict=True)
     warranty_words: str
-    cycles: tuple[int, ...]
-    """Full cycles that the page claims. No seller warrants them."""
+    other_warranty: str | None = None
+    """Another length that the same page sells."""
+    cycles: tuple[Claim, ...]
+    """No seller warrants them."""
     cycle_words: str | None
     marketplace: bool
+
+    def full_cycles(self) -> tuple[int, ...]:
+        """Each claim as cycles of the whole capacity: the cycles times their depth."""
+        return tuple(c.claimed * (c.depth_percent or 100) // 100 for c in self.cycles)
 
     def price_per_kwh(self) -> Fraction:
         """Paise for each nominal kWh."""
@@ -65,7 +79,7 @@ class Offers(Model):
         taxed = [offer.price_per_kwh() for offer in self.offers if offer.gst == "included"]
         own = [offer for offer in self.offers if not offer.marketplace]
         shortest = min(offer.warranty_years for offer in own if offer.warranty_years)
-        cycles = [claimed for offer in own for claimed in offer.cycles]
+        cycles = [full for offer in own for full in offer.full_cycles()]
         return Range(
             (_to_rupee(min(taxed)), _to_rupee(max(taxed))),
             (shortest, self.longest_years.years),
