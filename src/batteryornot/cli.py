@@ -13,11 +13,14 @@ from batteryornot import __version__, listing
 from batteryornot.compare import Comparison, compare, example_home
 from batteryornot.home import Battery, simulated_home, sun_year
 from batteryornot.meters import Refused
+from batteryornot.profile import profile
+from batteryornot.screening import screen
 from batteryornot.solar import read_power
 from batteryornot.tariff import SCALE, load, tariff_ids
 from batteryornot.weather import CITIES, PLACES, SUN_FROM, fetch
 
-app = typer.Typer(add_completion=False)
+# A crash report must never show variables. They could be readings of a home that is kept apart.
+app = typer.Typer(add_completion=False, pretty_exceptions_show_locals=False)
 homes_app = typer.Typer(help="Real homes: the files they come from, and which ones can be used.")
 app.add_typer(homes_app, name="homes")
 
@@ -157,3 +160,26 @@ def list_homes(folder: Folder = HOMES) -> None:
         typer.echo("This is not the committed list.", err=True)
         raise typer.Exit(1)
     typer.echo("It is the same as the committed list.")
+
+
+@homes_app.command("screen")
+def screen_homes(folder: Folder = HOMES) -> None:
+    """Say which homes can be used, by the rules as first written and as changed.
+
+    It opens every reading, which takes minutes.
+    """
+    homes = listing.homes()
+    with _faults_in_one_line():
+        found = screen(listing.holding("readings", folder), homes)
+    for home in homes:
+        first, now = (
+            "; ".join(sorted(why)) or "usable"
+            for why in (found.verdicts[home.home].first, found.verdicts[home.home].now)
+        )
+        typer.echo(f"{home.home}  {home.city:8}  {home.group:10}  {first}  now: {now}")
+    typer.echo("\nDays of the year that the source doesn't have:")
+    for city, days in found.not_in_source.items():
+        typer.echo(f"{city}: {', '.join(f'{day}' for day in sorted(days)) or 'none'}")
+    typer.echo()
+    for line in profile(homes, found):
+        typer.echo(line)

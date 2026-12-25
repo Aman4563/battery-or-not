@@ -133,8 +133,8 @@ nothing about a home's meter. The code works the list out from the tuning homes 
 - From 7 March 2021 on, the last day that Mathura's source has is more than 14 days away. So no home there has
   the year, and all 38 are dropped with the reason **"the source ends"**. No other year is taken for them.
 
-This is the [one change](#changes) to the rules. So every home gets two verdicts, one by the rules as first
-written and one by the changed rules, and both are shown.
+This is the [one change](#changes) to the rules. So `batteryornot homes screen` gives every home two verdicts,
+one by the rules as first written and one by the changed rules, and both are shown.
 
 ## From readings to hours
 
