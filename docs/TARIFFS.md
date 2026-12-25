@@ -35,7 +35,7 @@ page 45). That can make a battery worth more than the answers here allow for.
 
 **The solar year ends on 31 March.** The [2020 rules](https://dev.erckerala.org/api/storage/final-regulations/E0cWWNYoa4k5QrVr5qliTZPepkm3JncnBp0za7eT.pdf) define the settlement period for solar as
 October to September (Regulation 2 (bk), page 11). We settle on 31 March, as the regulator does when it
-sets the rate for units left over: its [order](https://dev.erckerala.org/api/storage/orders/8OvIohGVkqtZsEt6eXpgIXQKKwuW77zq45NFXPZy.pdf) speaks of units as on 31 March 2025 (page 7).
+sets the rate for units left over: its [order](https://dev.erckerala.org/api/storage/orders/8OvIohGVkqtZsEt6eXpgIXQKKwuW77zq45NFXPZy.pdf) settles units as on 31 March 2025 (page 15).
 
 ## Unclear: Bihar's solar rule
 
@@ -66,8 +66,10 @@ A rate with no official page is left out, not estimated. These could change the 
   reported. Until then the company keeps 12% of the units such homes send to the grid, if their solar is
   from 30 March 2020 or later.
 
-Fuel surcharges, and rebates that depend on how a bill is paid, are also left out. Each file lists its own
-gaps with the reason.
+- **The fuel surcharge,** in all three states. It changes from month to month. It is small beside the
+  others, and the [one sentence](answer.md) holds it to a smaller margin.
+
+Rebates that depend on how a bill is paid are also left out. Each file lists its own gaps with the reason.
 
 ## Checking
 

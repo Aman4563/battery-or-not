@@ -245,10 +245,13 @@ def answer(
     if span.own and figures == "no":
         lasting = _lasting(results, span, capacity_wh)
 
+    rules = tuple(dict.fromkeys(one.rules for one in results if one.rules))
+    # Where the rules are named, a dispute about them is said there and not twice.
+    aside = disputed and not rules
     said = []
     if figures == "depends":
         said += _turning(span, capacity_wh, depends_on, turns, other)
-        if disputed:
+        if aside:
             said.append("The solar rules used here are in dispute.")
         if named:
             said.append(f"{'Also not' if turns else 'Not'} in this bill: {_listed(named)}.")
@@ -261,15 +264,10 @@ def answer(
         said.append(f"It depends {' and '.join(what)}. As billed here, {close}")
     else:
         said.append(_plain(span, capacity_wh, figures))
-        if disputed:
+        if aside:
             said.append("The solar rules used here are in dispute.")
     if lasting:
         said.append(lasting)
-    if car >= CAR_NAMED:
-        rupees = car // 10_000 * 100
-        said.append(
-            f"Charging the car at another time saves at least Rs {rupees:,} a year, battery or not."
-        )
     if figures != "no":
         said.append(
             "That takes its price as the whole cost, and all of its stated size as usable."
@@ -277,9 +275,14 @@ def answer(
             else "That leaves out installation and an inverter, and counts the whole stated size "
             "as usable."
         )
-    rules = tuple(dict.fromkeys(one.rules for one in results if one.rules))
+    if car >= CAR_NAMED:
+        rupees = car // 10_000 * 100
+        said.append(
+            f"Charging the car at another time saves at least Rs {rupees:,} a year, battery or not."
+        )
     if rules:
-        said.append(f"This is worked out under {_listed(rules)}.")
+        dispute = ", which are in dispute" if disputed else ""
+        said.append(f"This is worked out under {_listed(rules)}{dispute}.")
     said += dict.fromkeys(one.left_out for one in results if one.left_out)
     sentence = " ".join(said)
     if simulated:

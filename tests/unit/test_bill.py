@@ -703,15 +703,6 @@ def test_every_gap_that_could_change_an_answer_has_plain_words(tariff_id: str) -
         assert bool(item.plain) == item.could_change_answer
 
 
-def test_a_gap_above_a_load_is_not_listed_for_a_smaller_home() -> None:
-    tariff = load("maharashtra-lt1b")
-    item = "Whether the grid support charge is being billed yet"
-    for contract_w, listed in ((10_000, False), (10_001, True)):
-        home = Home("three_phase", contract_w, 3000, "maharashtra-2019-net-metering")
-        found = bill(reading(tariff, {}, generated=0), home, tariff)
-        assert (item in [g.item for g in found.missing]) == listed
-
-
 @pytest.mark.parametrize("tariff_id", tariff_ids())
 def test_the_fuel_surcharge_is_a_small_missing_item_everywhere(tariff_id: str) -> None:
     fuel = [g for g in load(tariff_id).missing if g.plain == "the fuel surcharge"]

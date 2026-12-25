@@ -138,8 +138,8 @@ def test_what_charging_the_car_later_saves_is_named_from_rs_500(saved: int, name
         line = (
             f" Charging the car at another time saves at least Rs {rupees} a year, battery or not."
         )
-        expected = NO + (line if named else "") if saves == 100 else YES + (line if named else "")
-        assert sentence == expected + (CAVEAT if saves > 100 else ""), start
+        expected = NO if saves == 100 else YES + CAVEAT
+        assert sentence == expected + (line if named else ""), start
 
 
 def test_the_car_is_named_only_if_every_reading_saves_that_much() -> None:
@@ -372,6 +372,13 @@ def test_what_a_reading_stands_on_and_leaves_out_is_always_said() -> None:
     two = results(100, "b", rules="the new rules", left_out=note)
     assert ask(one, two).sentence == (
         NO + " This is worked out under the old rules and the new rules. " + note
+    )
+
+
+def test_a_dispute_is_said_once_beside_the_rules_it_is_about() -> None:
+    one = results(100, scheme="s", disputed=True, rules="the new rules", left_out="Not that.")
+    assert ask(one).sentence == (
+        NO + " This is worked out under the new rules, which are in dispute. Not that."
     )
 
 

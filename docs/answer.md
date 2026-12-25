@@ -69,9 +69,10 @@ rules are in dispute and only one set of them could be run, as for net billing i
 a margin of 2, and so does a missing item, but one:
 
 - **The fuel surcharge** needs 1.25. It is missing in all three states, because it changes from month to
-  month. It is charged on each unit, so it moves a saving by about as much as it moves the unit rate, and
-  1.25 covers a surcharge of a quarter of the rates. We found no official text that names one that high
-  for homes.
+  month. It is charged on each unit bought, and 1.25 covers a surcharge of up to a quarter of what a
+  unit saves. Where the saving is the whole price of a unit, that is a quarter of the rate. Where it is
+  the gap between a buying and a selling price, as under net billing, a smaller surcharge passes it. Where
+  a battery only moves buying from one hour to another, a flat surcharge adds nothing to the saving.
 
 An item counts only for the homes that its text is about. The sentence names the items that could turn
 the answer. The others belong in the list beside it.
