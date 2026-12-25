@@ -2,7 +2,7 @@
 // Their settings are chosen on training homes only, so that a planner has a fair opponent.
 
 import type { HomeYear } from "./home.ts";
-import { days_in, parts } from "./meter.ts";
+import { days_in, minute_of, parts } from "./meter.ts";
 import { ceil, check, floor_of } from "./num.ts";
 import type { Action, View } from "./sim.ts";
 import { DAY } from "./tariff.ts";
@@ -82,8 +82,6 @@ export function Rule(given: Pick<Settings, "name"> & Partial<Settings>): Rule {
 /** The rule with some of its settings changed. */
 export const changed = (rule: Rule, changes: Partial<Settings>): Rule =>
   Rule({ ...rule.fields(), ...changes });
-
-const minute_of = (at: number): number => ((at % DAY) + DAY) % DAY;
 
 function decide(rule: Settings, view: View): Action {
   if (!view.grid) return { battery_wh: 0, car_wh: 0 };

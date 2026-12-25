@@ -59,6 +59,15 @@ export function parts(at: number): {
   };
 }
 
+/** The minutes since midnight. */
+export const minute_of = (at: number): number => ((at % DAY) + DAY) % DAY;
+
+/** The start of the month after the one that this time is in. */
+export function next_month(at: number): number {
+  const { year, month } = parts(at);
+  return naive(year, month + 1, 1);
+}
+
 export function days_in(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
@@ -146,8 +155,7 @@ export function read_meter(steps: Iterable<Step>, tariff: Tariff): Readings {
     if (step.minutes <= 0 || check(step.imported) < 0 || check(step.exported) < 0)
       throw new Error("bad step");
     at += step.minutes;
-    const clock = parts(step.start);
-    const begin = clock.hour * 60 + clock.minute;
+    const begin = minute_of(step.start);
     if (begin + step.minutes > DAY) throw new Error("a step runs past midnight");
     for (let part = 0; part < imported.length; part += 1) {
       const before = Math.max(bounds[part]! - begin, 0);

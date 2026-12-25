@@ -4,7 +4,7 @@
 
 import { year, type Choices, type Home, type YearBill } from "./bill.ts";
 import type { Battery, HomeYear, Session } from "./home.ts";
-import { parts, read_meter, type Readings, type Step } from "./meter.ts";
+import { next_month, read_meter, type Readings, type Step } from "./meter.ts";
 import { ceil_of, check, floor_of, rounded_of, sum } from "./num.ts";
 import { SCALE, type Tariff } from "./tariff.ts";
 
@@ -106,11 +106,12 @@ export function meter_steps(run: Run): Step[] {
 /** Readings by month. */
 export function months(run: Run, tariff: Tariff): Readings[] {
   const by_month: Step[][] = [];
-  let month = 0;
+  let end = -Infinity;
   for (const step of meter_steps(run)) {
-    const at = parts(step.start);
-    if (at.month !== month) by_month.push([]);
-    month = at.month;
+    if (step.start >= end) {
+      by_month.push([]);
+      end = next_month(step.start);
+    }
     by_month.at(-1)!.push(step);
   }
   return by_month.map((steps) => read_meter(steps, tariff));
@@ -162,6 +163,8 @@ export function simulate(
   let missed = 0;
   let need = 0;
   let next_car = 0;
+  // The next start of a month. It is the first step itself where the home starts with a month.
+  let month = next_month(home.start - 1);
   let session: Session | null = null;
 
   for (let index = 0; index < home.load.length; index += 1) {
@@ -177,8 +180,10 @@ export function simulate(
       need = session.need_wh;
     }
     const now = home.start + minutes * index;
-    const clock = parts(now);
-    if (clock.day === 1 && clock.hour === 0 && clock.minute === 0) taken = sent = 0;
+    if (now === month) {
+      taken = sent = 0;
+      month = next_month(now);
+    }
     const solar = floor_of(home.sun[index]!, solar_w, 1000);
     const have = levels[index]!;
     let car: CarView | null = null;
