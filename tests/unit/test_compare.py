@@ -274,6 +274,14 @@ def test_caveats_name_what_could_change_the_answer() -> None:
     assert "Net billing" in said["kerala-lt1"] or "net billing" in said["kerala-lt1"]
 
 
+def test_caveats_leave_out_a_charge_above_a_load_that_the_home_does_not_have() -> None:
+    tariff = load("maharashtra-lt1b")
+    for contract_w, named in ((5000, False), (12_000, True)):
+        home = Home("three_phase", contract_w, 3000, "maharashtra-2019-net-metering")
+        said = " ".join(caveats(home, HOME_BATTERY, tariff, 60, 40_000))
+        assert ("grid support charge" in said) == named
+
+
 def test_the_command_passes_on_what_it_was_asked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

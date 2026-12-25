@@ -551,6 +551,8 @@ def _years(years: int) -> str:
 
 def _clauses(turns: tuple[Turn, ...], assumed: int | None, subject: str) -> str:
     """The first clause names its subject. The second goes on from it."""
+    if subject == "it" and all(turn.shape == "never" for turn in turns):
+        return "it pays at none of those prices."
     said: list[str] = []
     priced = False
     for index, turn in enumerate(turns):
