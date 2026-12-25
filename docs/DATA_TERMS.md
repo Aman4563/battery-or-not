@@ -30,8 +30,9 @@ Karthik Ganesan and Abhishek Jain of the Council on Energy, Environment and Wate
 [doi:10.7910/DVN/GOCHJH](https://doi.org/10.7910/DVN/GOCHJH), under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were taken from a
 [public copy](https://www.kaggle.com/datasets/jehanbhathena/smart-meter-data-mathura-and-bareilly), because
-the official archive was closed. The readings are not in this repository. It holds a number, a city, a
-group and a hash for each of the 84 meters: see [the rules for real homes](real-homes.md).
+the official archive was closed. Don't look into its files or their preview: the first rows belong to
+[homes that are kept apart](real-homes.md#three-groups). The readings are not in this repository. It holds a
+number, a city, a group and a hash for each of the 84 meters.
 
 ## Tariffs
 

@@ -1,21 +1,18 @@
 # Real homes: what the data holds
 
-**11 of 84 homes can be used, and all of them are in Bareilly.** By [the rules](real-homes.md) as first
-written it was none. No tariff, battery or planner has touched a real home yet. `batteryornot homes screen`
+**By [the rules](real-homes.md) as first written, no real home can be used. After one change to them, 11 of 84
+can,** all in Bareilly. No tariff, battery or planner has touched a real home yet. `batteryornot homes screen`
 makes the tables on this page from the files. They are from 26 December 2026.
 
-**Where the files come from.** The readings are from the smart meters of
-[CEEW in Mathura and Bareilly](https://doi.org/10.7910/DVN/GOCHJH). The official archive is closed until
-January 2027, so the files are a
-[public copy](https://www.kaggle.com/datasets/jehanbhathena/smart-meter-data-mathura-and-bareilly). **Until
-their sums are compared with the official ones, nothing on this page is a result.**
+**Where the files come from.** [CEEW's smart meters in Mathura and Bareilly](https://doi.org/10.7910/DVN/GOCHJH).
+The official archive is closed until January 2027, so they are [a copy](real-homes.md#the-data) with the same
+sums as the originals. **Until the archive itself has confirmed that, nothing on this page is a result.**
 
-**It is a Covid year,** from April 2020 to March 2021. People were at home more than usual, so use may differ
-from other years.
+**It is a Covid year,** April 2020 to March 2021. People were at home more, so use may differ from other years.
 
 ## How many homes can be used
 
-There are 84 meters. By the rules as first written:
+By the rules as first written:
 
 | | Bareilly tuning | Bareilly validation | Bareilly test | Mathura tuning | Mathura validation | Mathura test | All |
 |---|---|---|---|---|---|---|---|
@@ -37,19 +34,19 @@ By the changed rules, in which
 | No: a month without any use: a dead meter, or an empty home | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | No: the source ends | 0 | 0 | 0 | 22 | 8 | 8 | 38 |
 
-A home is counted under every reason that it has. Of the validation and test homes, the program shows and
-stores nothing but whether each can be used, and if not, why.
+A home is counted under every reason found for it. A month without use is only looked for if enough of its hours
+are good, and an hour that can't be filled only if nothing else is wrong. So more homes have these faults than
+the table shows. Of the validation and test homes, the program shows and stores only the verdict and the reasons.
 
-**The main reason is whole days without a row.** They are missing in the source: its own daily files lack the
-same days in all 50 tuning homes. Of the 21 tuning homes that were dropped in Bareilly, 12 have no row in the
-last 24 days of the year or longer, and one of these has none in the whole year. In the other nine the longest
-gap is two to eight days, and in four of them it is two. In Mathura the source ends on 20 February 2021, so no
-home there has the year. 37 of the 38 have a long gap before that as well. The home with a month without any use
-may have been empty and not faulty, which can happen in a Covid year. It has a long gap too.
+**The main reason is whole days without a row.** In all 50 tuning homes the source's own daily files lack the
+same days, and a day has all of its 480 rows or none. So the source dropped or completed days itself. Of the 21
+tuning homes that were dropped in Bareilly, 12 have no row in the last 24 days of the year or longer, and one of
+these has none in the whole year. In the other nine the longest gap is two to eight days, and in four of them it
+is two. In Mathura the source ends on 20 February 2021, so no home there has the year. 37 of the 38 have a long
+gap before that as well. A home without use for a month may have been empty, which can happen in a Covid year.
 
-**What follows from the rules:** with fewer than 30 usable homes, each is reported as a case study, without
-intervals. One validation home is left (home-002) and three test homes (home-025, home-028 and home-038). None
-is moved in from another group.
+**With fewer than 30 usable homes, each is reported as a case study,** without intervals. Kept apart until the end
+are home-002 (validation) and home-025, home-028 and home-038 (test).
 
 ## The seven tuning homes that can be used
 
@@ -79,12 +76,15 @@ One unit is 1 kWh. At each line between two bands, a rate or a fixed charge chan
 - **Power cuts:** the supply was off for 140 to 324 hours of the year, as recorded. An hour counts as a cut if it
   was off for more than half of it. Hours without a record count as on, so there may have been more cuts.
 - **Most in an hour** is the use of a whole hour. For a few minutes a home may have drawn more than that.
+- **Home-063** goes from 1 or 2 units a day to over 50 around 10 January 2021. The files don't say why.
 
 ## What can't be known
 
-- **The exact time of day.** A stamp can be [wrong by an hour and more](real-homes.md#looked-at-afterwards).
+- **The exact time of day.** The stamps of these seven [seem to be late](real-homes.md#looked-at-afterwards), and
+  those of home-058 by more than an hour from December on.
 - **Why rows are missing.** It can be a power cut, the meter or its connection.
 - **What kind of home it is.** The files don't hold the connected load, the appliances or the bill.
 - **Whether the source cut off high values.** No row of a tuning home is above 0.300 units in three minutes (6 kW).
-- **How other homes would do.** The homes that are left are those whose meters kept working. All are in one city
-  in Uttar Pradesh, and none of the three tariffs is from there.
+- **How other homes would do.** The homes that are left are those whose meters kept working, in one city in Uttar
+  Pradesh. None of the three tariffs is from there. Where the city's dropped tuning homes have rows, they use less:
+  the middle one 3.6 units a day against 8.3 from January to March, and 7.5 against 9.4 from April to June.

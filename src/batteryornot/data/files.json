@@ -4,7 +4,7 @@
   "copied_from": "https://www.kaggle.com/datasets/jehanbhathena/smart-meter-data-mathura-and-bareilly",
   "licence": "CC0 1.0, at both places",
   "fetched": "2026-12-25",
-  "note": "A copy, to be compared with the official sums when the archive is open again. Only the sizes could be compared so far. Until then, nothing worked out from the readings is a result.",
+  "note": "A copy. Name, size and MD5 of all eight files are the same as in the machine-readable record inside the archive's own page, as saved on 20 November 2024: https://web.archive.org/web/20241120200750/https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/GOCHJH The archive itself is asked again when it is open. Until then, nothing worked out from the readings is a result.",
   "files": [
     {
       "name": "CEEW - Smart meter data Bareilly 2020.csv",
@@ -13,7 +13,7 @@
       "bytes": 323383946,
       "sha256": "3ed74d940bc394875c7533d4f14668ade9780cb061928ea137cf3a2778396384",
       "md5": "d1ede7431f8e3fdcc222cb6a79b7c953",
-      "official": "the same size"
+      "official": "the same name, size and MD5 as the original"
     },
     {
       "name": "CEEW - Smart meter data Bareilly 2021.csv",
@@ -22,7 +22,7 @@
       "bytes": 192682564,
       "sha256": "0648ba7aadc5abe69d3b4427f6e9e9d45c2721d8566a7a78003916dce2eb4df5",
       "md5": "702bb17fde316506e6b7dac3ab0cb9b9",
-      "official": "the same size"
+      "official": "the same name, size and MD5 as the original"
     },
     {
       "name": "CEEW - Smart meter data Mathura 2019.csv",
@@ -31,7 +31,7 @@
       "bytes": 175494264,
       "sha256": "c09380165e114e7028bbd1a937e08ba7938a2f99e9e41c61e1b606b669afcbe4",
       "md5": "e481f667ac4722eeeb7566d9ca1a6aad",
-      "official": "the same size"
+      "official": "the same name, size and MD5 as the original"
     },
     {
       "name": "CEEW - Smart meter data Mathura 2020.csv",
@@ -40,7 +40,7 @@
       "bytes": 182625294,
       "sha256": "e77ddf845b7d00ff1e206556e5657480507cc25a6d0600d6f129dc0c01470c53",
       "md5": "b36680e009fa8879e2757b27e64d6043",
-      "official": "the same size"
+      "official": "the same name, size and MD5 as the original"
     },
     {
       "name": "SM Cleaned Data BR Aggregated.csv",
@@ -49,7 +49,7 @@
       "bytes": 978437,
       "sha256": "504495933cadd1987c235d3cf7e66e3a56830f4d7679e62dd6ad9ec32063fe40",
       "md5": "4bbfaa0f0781a752e2fa4eec91bddb5b",
-      "official": "kept in another format there, with 1,006,555 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
+      "official": "the same name, size and MD5 as the original. Kept there in another format too, with 1,006,555 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
     },
     {
       "name": "SM Cleaned Data BR2019.csv",
@@ -58,7 +58,7 @@
       "bytes": 142557800,
       "sha256": "01746be1e45b61e175a7097941caf932188d3e71fc3e8ee0a46b027d2c5ac830",
       "md5": "ef428b41946235a30286758eda3633f9",
-      "official": "kept in another format there, with 145,477,114 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
+      "official": "the same name, size and MD5 as the original. Kept there in another format too, with 145,477,114 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
     },
     {
       "name": "SM Cleaned Data MH Aggregated.csv",
@@ -67,7 +67,7 @@
       "bytes": 578103,
       "sha256": "ae79e4775b477d781d317864b2ff60d113f509a034774784f383d82a7ee034f1",
       "md5": "86f1e64db5d4387c6146e8063066b9fe",
-      "official": "kept in another format there, with 594,593 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
+      "official": "the same name, size and MD5 as the original. Kept there in another format too, with 594,593 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
     },
     {
       "name": "SM Cleaned Data MH2021.csv",
@@ -76,7 +76,7 @@
       "bytes": 26711040,
       "sha256": "1a0cdf746fe85b55a135b2a13a48f1cc0d7d5046db534f76ba0c6a80846249ab",
       "md5": "f5cb0263f4f61a416c0b0403d17ecfa7",
-      "official": "kept in another format there, with 27,261,599 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
+      "official": "the same name, size and MD5 as the original. Kept there in another format too, with 27,261,599 bytes: exactly the size of this file with two quotation marks around each name and without carriage returns"
     }
   ]
 }

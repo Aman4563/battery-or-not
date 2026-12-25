@@ -1,10 +1,10 @@
 # Real homes: which ones count, and who sees them when
 
 The rules were written before any file with real homes was opened, and before any rule or planner ran on
-one. **One rule was changed after it was seen which days are missing**, and before any cost was worked out for
-a real home. That, and what was added since, stands under [Changes](#changes). The code is
-[`real_homes.py`](../src/batteryornot/real_homes.py). How many homes can be used, and why the others can't, is
-on [a page of its own](data-profile.md).
+one. **One rule was changed after it was seen which days are missing, and in which tuning homes,** and before
+any cost was worked out for a real home. That, and what was added since, stands under [Changes](#changes). The
+code is [`real_homes.py`](../src/batteryornot/real_homes.py). How many homes can be used, and why the others
+can't, is on [a page of its own](data-profile.md).
 
 ## The data
 
@@ -13,11 +13,22 @@ It comes from the smart meters of [CEEW in Mathura and Bareilly](https://doi.org
 
 **Where the files come from.** The official archive is closed until January 2027. So the files are from a
 [public copy](https://www.kaggle.com/datasets/jehanbhathena/smart-meter-data-mathura-and-bareilly), taken
-on 25 December 2026. Their sizes agree with the
-[official record](https://api.datacite.org/dois/10.7910%2Fdvn%2Fgochjh). The sums couldn't be compared yet.
-Ours are in [`files.json`](../src/batteryornot/data/files.json), and a file that differs from them is
-refused. To use the eight files, unpack them into `.cache/homes/files`. **Until the sums are compared with
-the official ones, nothing worked out from the readings is a result.**
+on 25 December 2026. **Don't look into the files by hand or in a preview: their first rows belong to test
+homes.** Annex 2 of CEEW's report, linked further down, shows a day of one, too, and annex 7 names another.
+
+All eight files have the name, the size and the MD5 sum that the archive gives for its originals. The archive's
+sums are in the machine-readable record inside
+[its own page, as saved on 20 November 2024](https://web.archive.org/web/20241120200750/https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/GOCHJH).
+Ours are in [`files.json`](../src/batteryornot/data/files.json), and a file with another sum is refused.
+To use the files, unpack them into `.cache/homes/files`. **Until the archive is open again and has confirmed the
+sums itself, nothing worked out from the readings is a result.**
+
+One text is missing in the copy: `CEEW - ReadMe.txt`, of 4,436 bytes, which may describe the data. The
+[official record](https://api.datacite.org/dois/10.7910%2Fdvn%2Fgochjh) counts ten files. The tenth is a text of
+4,440 bytes, perhaps an earlier version of the same one. That record gives no names, and the archive's page
+doesn't list it. Of our files, four have the same size in that record. The other four are kept there in another
+format, and agree once quotation marks and line ends are allowed for. So for these four, a later comparison of
+the sums needs the archive's original files.
 
 **Time zone.** The files name none. Their stamps are read as Indian time, as they stand, and nothing is
 corrected. This was [set by decision](#changes), because the [test written for it](#what-the-files-mean) was
@@ -42,6 +53,9 @@ from what CEEW says about its meters. **This table was written before any readin
 | No supply | [CEEW's report](https://www.ceew.in/sites/default/files/ceew-study-on-what-can-smart-meters-tell-us-report.pdf) shows a day on which the voltage "drops to zero" (annex 2) | Rows with zero volts and no use. Without such rows a missing row may be a cut, and nobody can tell |
 
 If the three lines about the time don't agree, it stays open and no home is screened.
+
+Added on 26 December 2026: don't look at annexes 2 and 7 of that report. The day in annex 2 is from a test home,
+and annex 7 names another.
 
 ### What was found
 
@@ -79,10 +93,23 @@ so at least one of them is more than an hour off. The cause isn't known. How far
 time is known for that one evening only, and not at all for the homes that are kept apart. Nothing is
 corrected.
 
+**The seven usable tuning homes seem to be late, one of them by more than an hour.** They were compared with
+home-040 through the grid's frequency, week by week over the year. Home-059 is level with it. Home-063 and
+home-080 are 5 to 9 minutes later, home-084 9 to 15, home-077 26 to 46 and home-058 19 to 63, and the distance
+grows through the year. That is measured. That home-040 is itself about 10 minutes late is only inferred, from
+the evening of 5 April 2020. Then home-058 is about an hour and a quarter late in March 2021.
+
+The comparison is [repeated with every home's use moved by an hour](comparison.md#sixth-correction-26-december-2026).
+If the inference holds, the true time of all seven lies between their stamps and one hour earlier, except for
+home-058 from December on. One hour later leads away from it. Nothing of this is known for the four usable homes
+that are kept apart.
+
 **Missing days.** 14 and 15 May and 14, 15, 16 and 19 September 2020 are missing in all 50 homes. In Mathura
 nothing comes after 20 February 2021. By the rules as first written none of these 50 homes can be usable,
 whichever time the files are in. The days aren't lost in the reading: the source's own daily files lack the
-same ones, and have the same sums for all 26,101 days that are there.
+same ones, and have the same sums for all 26,101 days that are there. Within the year, a day of one of these
+homes has all of its 480 rows or none. Meters don't only fail at midnight, so the source must have dropped or
+completed days itself. How it did that isn't known.
 
 **What stays unknown.** Whether a stamp is the start or the end of its three minutes. The source counts the
 row of 00:00 to the day that begins then, and so does the reader.
@@ -195,6 +222,11 @@ none is moved in. If no validation home is left at all, nothing is decided.
 - **Validation:** whether the learned policy is tried is decided here.
 - **Test:** opened once, at the end.
 
+Added on 26 December 2026, after the screening: one validation home can be used, which is too few to decide
+anything. So the learned policy
+[isn't part of this release](comparison.md#seventh-correction-26-december-2026), and this home is opened together
+with the three test homes, once, at the end. Until then it is kept apart like them.
+
 The automatic quality check has to read the test homes' readings too. Until the end, all that is shown of
 them is whether each is usable, and if not, why.
 
@@ -245,13 +277,23 @@ described, and decides nothing.
   right time. UTC would be five and a half hours away.
 - **26 December 2026, one change to the rules.** By the rules as first written none of the 50 tuning homes can
   be usable, because six days are missing in all of them. We changed this one rule after seeing which days are
-  missing in these homes, and before any cost, tariff or planner had touched a real home. Nobody had counted
-  how many homes the change brings back. [Days that the source doesn't have](#days-that-the-source-doesnt-have)
-  are now cut out, filled, and counted as filled. Everything else stays: 45 minutes, 90%, 24 hours, 14 days,
-  the year, the salt, the shares, and 30 homes for intervals. There will be no second change, whatever comes
-  out.
+  missing in these homes, and before any cost, tariff or planner had touched a real home. **Before the change we
+  had seen the gaps of every tuning home, and had looked at eight of them one by one.** Seven of these eight,
+  and no other tuning home, had no gap of more than a day but the two that all 50 have. They are the seven that
+  the change brings back. So it could be seen which tuning homes would come back, although the changed rules had
+  not been run on any home. Of the homes kept apart we had seen no reading and no gap.
+  [Days that the source doesn't have](#days-that-the-source-doesnt-have) are now cut out, filled, and counted as
+  filled. Everything else stays: 45 minutes, 90%, 24 hours, 14 days, the year, the salt, the shares, and 30
+  homes for intervals. There will be no second change, whatever comes out.
 - **26 December 2026, Mathura.** This page said that the data holds the year in full. That was wrong. In
   Mathura the rows end on 20 February 2021, so no home there can be used.
 - **26 December 2026, the screening.** All 84 homes were judged once the change above was public. By the rules as
   first written no home can be used, and by the changed rules 11 can, [all in Bareilly](data-profile.md). No rule
   changed after that.
+- **26 December 2026, after an independent review of the screening.** No rule and no verdict changed. The entry on
+  the one change to the rules used to say that nobody had counted how many homes it brings back. That was
+  misleading, so it now says what we had seen of the gaps. We had also seen the clocks of those seven homes, how
+  often their supply was off, and of three of them the highest values of three minutes, but not what any of them
+  uses in a month. New on this page are the warnings about the files and the report, the comparison of the sums,
+  the files that are missing, that a day is there whole or not at all, how late the seven seem to be, and that
+  the validation home is opened together with the test homes.
