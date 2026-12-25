@@ -462,16 +462,30 @@ class NetBilling(Model):
 Scheme = Annotated[NetMetering | NetBilling, Field(discriminator="kind")]
 
 
+class Highest(Model):
+    """The most that an official text gives for a charge on each unit that keeps changing."""
+
+    rate: Annotated[int, BeforeValidator(parse_rate), Field(gt=0, le=50 * SCALE)]
+    duty: UnitRate | None
+    """The electricity duty on it, for each unit. None where the tariff's duty isn't known."""
+    when: str
+    """When it was charged, and to whom."""
+    cite: Cites
+
+    @property
+    def with_duty(self) -> int:
+        """What it adds to the price of a unit, as far as the duty is known."""
+        return self.rate + (self.duty or 0)
+
+
 class Missing(Model):
     """Something a real bill has that this file can't state, and why."""
 
     item: str
     plain: str | None = None
     """The item in everyday words, for the sentence. Given if it could change an answer."""
-    margin: str | None = None
-    """How many times as much a battery's saving must be off for this item to turn an answer, for
-    an item that is smaller than most. None takes the margin that every unknown is held to.
-    """
+    highest: Highest | None = None
+    """For a charge on each unit. An answer is worked out without it and at this rate."""
     only: Literal["homes_without_solar"] | None = None
     """The homes that the item is about, where it isn't every home."""
     about: Literal["duty", "year_end", "subsidy", "grid_support", "other"]
@@ -529,7 +543,17 @@ class Tariff(Model):
             raise ValueError("a tariff without duty must list it as missing")
         if "unknown" in ends and "year_end" not in gaps:
             raise ValueError("an unknown year-end rate must be listed as missing")
+        self._check_highest([gap.highest for gap in self.missing if gap.highest])
         return self
+
+    def _check_highest(self, found: list[Highest]) -> None:
+        if len(found) > 1:
+            raise ValueError("only one item can have a highest rate")
+        for most in found:
+            if (most.duty is None) != (self.duty is None):
+                raise ValueError("the duty on a charge is known if the tariff's duty is")
+            if self.duty and most.duty and most.duty * 100 != most.rate * self.duty.percent:
+                raise ValueError("the duty on a charge is the tariff's own percentage, or none")
 
     def applies_on(self, day: date) -> bool:
         return self.valid_from <= day <= self.valid_to

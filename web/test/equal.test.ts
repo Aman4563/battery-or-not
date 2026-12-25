@@ -50,7 +50,8 @@ function billed(one: any, home: Home): unknown {
     could_change_answer: g.could_change_answer,
     above_load_kw: g.above_load_kw,
     only: g.only,
-    margin: g.margin,
+    plain: g.plain,
+    highest: g.highest,
   }));
   return { bill: { ...made, missing }, settled: settle(made.bank, home, tariff, one.choices) };
 }

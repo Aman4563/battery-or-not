@@ -691,9 +691,30 @@
     {
       "item": "Fuel surcharge",
       "plain": "the fuel surcharge",
-      "margin": "1.25",
+      "highest": {
+        "rate": "0.50",
+        "duty": "0",
+        "when": "20 August 2008 to 28 February 2009, above 80 units a month",
+        "cite": [
+          {
+            "source": "kseb-fuel-2008",
+            "page": 1,
+            "where": "Table, row 2"
+          },
+          {
+            "source": "kseb-fuel-2008",
+            "page": 2,
+            "where": "Annexure, part (I): no duty is collected on the surcharge"
+          },
+          {
+            "source": "kseb-fuel-2009",
+            "page": 1,
+            "where": "Paragraph 2: charged up to 28 February 2009"
+          }
+        ]
+      },
       "about": "other",
-      "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
+      "why": "It changes from month to month, so no single rate holds for the whole tariff period. An answer is worked out without it and at the highest rate found.",
       "could_change_answer": true,
       "searched_on": "2026-12-23",
       "cite": []

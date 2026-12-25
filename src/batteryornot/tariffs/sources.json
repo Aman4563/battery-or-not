@@ -208,6 +208,50 @@
       "read_on": "2026-12-23",
       "sha256": "a41b908b3b01da4d6a0bc84bc885dcb66e8cb77599a53edec2957bf1f1fd51dc",
       "pages": 13
+    },
+    {
+      "id": "kseb-fuel-2008",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Board",
+      "title": "Circular on the fuel surcharge with effect from 20 August 2008",
+      "url": "https://kseb.in/uploads/Downloadtemsuppy/circular_-thermal_surcharge-17004761431902666821.pdf",
+      "dated": "2008-08-19",
+      "read_on": "2026-12-25",
+      "sha256": "f01153c43dc0a7cffe63d511f5297e65d55b1d3d043eb18125c887ec012053a7",
+      "pages": 5
+    },
+    {
+      "id": "kseb-fuel-2009",
+      "kind": "official",
+      "publisher": "Kerala State Electricity Board",
+      "title": "Board order (FM) No. 550/2009: withdrawal of the thermal surcharge",
+      "url": "https://kseb.in/uploads/Downloadtemsuppy/b-o_on_withdrawal_of_thermal_surcharge-1699953681265580837.pdf",
+      "dated": "2009-03-02",
+      "read_on": "2026-12-25",
+      "sha256": "e993dc42c323fe55176cb20c6abcc7a2d2a4837cdd06f0c7de7b400ac51eb5de",
+      "pages": 3
+    },
+    {
+      "id": "berc-fuel-2011",
+      "kind": "official",
+      "publisher": "Bihar Electricity Regulatory Commission",
+      "title": "Order in Case No. FPPCA 03/2011 on the fuel and power purchase cost adjustment for June 2011",
+      "url": "https://berc.co.in/images/pdf/Other-Order/ord-FPPCA-5.pdf",
+      "dated": "2011-09-03",
+      "read_on": "2026-12-25",
+      "sha256": "d615b3508a5851892c42d22822a3534ae80903315ed4816af01ff0520d5031ba",
+      "pages": 7
+    },
+    {
+      "id": "merc-fuel-2022",
+      "kind": "official",
+      "publisher": "Maharashtra Electricity Regulatory Commission",
+      "title": "Prior approval of the fuel adjustment charge for May 2022",
+      "url": "https://merc.gov.in/wp-content/uploads/2022/07/MSEDCL_FAC_May-2022.pdf",
+      "dated": "2022-07-01",
+      "read_on": "2026-12-25",
+      "sha256": "9714a4b69417c979b3f1e15caa65a7a2bd17d2acdaa82ba42becdd58a55185ba",
+      "pages": 26
     }
   ]
 }
