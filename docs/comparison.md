@@ -6,7 +6,7 @@ written.
 
 ## Rules in force
 
-As of 26 December 2026, after the [seventh correction](#seventh-correction-26-december-2026).
+As of 26 December 2026, after the [eighth correction](#eighth-correction-26-december-2026).
 
 **What has been run.** Version 1 of the forecast, on two made-up homes. That was a rehearsal. It decides
 nothing, and its figures are not published. There are also 14 records for Kerala, made on the same homes
@@ -338,6 +338,21 @@ homes at the end. Now all four are opened together, once, at the end.
 **Case studies.** With fewer than 30 homes, each is reported as a case study. So the gain is no longer averaged
 over homes, but shown for each one by itself. Nothing is said about homes in general. How many homes are run
 was still open: it is all eleven.
+
+## Eighth correction, 26 December 2026
+
+Written after it was known which homes can be used, and before any cost, tariff, rule or planner had touched a
+real home.
+
+**A battery that is told to fill.** It stayed short of full, because of the same slip in three places. What a
+charge adds to the battery is rounded down, and nothing made up for that. The simple rules asked for the
+energy that was missing, and left out what is lost on the way in. The simulator let in a little less than
+still fits. The planner rounded each planned charge to the nearest watt-hour. So under a rule the battery
+stayed one watt-hour short and bought another in every step, which was lost. The planner asked for up to half
+a watt-hour too little in a charge. Now all three round up. With the rules the battery gets full. A plan can
+still end short of full, by less than one watt-hour for each step in which the battery charges, since it
+counts the exact gain of each. The rehearsal on made-up homes was run with the old rounding, and it isn't
+repeated.
 
 ## Results
 

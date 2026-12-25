@@ -64,6 +64,9 @@ a power cut or when the plan so far stays the cheapest.
   which one it used. A demand peak that is already over counts as it was.
 - **A limit on work, not on time.** A solve stops after a set number of branches. A limit in seconds would
   make the plan depend on how busy the computer is.
+- **Whole watt-hours.** The simulator rounds down what each step adds to the battery. So a planned charge is
+  rounded up. The equations count the exact gain, so a battery that is to be filled can still end short of
+  full, by less than one watt-hour for each step in which it charges.
 - **No buying and selling in the same step.** A meter only sees the difference. Under some rules the
   equations would show a gain from doing both, so a yes/no variable stops them.
 - **Power cuts.** Without the grid nothing can be exported. The home uses the sun first and the battery
@@ -95,7 +98,8 @@ a power cut or when the plan so far stays the cheapest.
 - 540 months end within 0.1 units or 0.1 kW of a limit, on both sides of every limit of every tariff. The
   planner may never cost more than doing nothing.
 - With a perfect forecast it is no dearer than any simple rule in the cases tested: the last days of one
-  month, for each tariff and scheme, with the rules tuned on that same home. Some cases tie.
+  month in steps of an hour, for each tariff and scheme, with one 5 kWh battery that loses 5% each way and
+  the rules tuned on that same home. Some cases tie.
 
 ## The lower bound
 
