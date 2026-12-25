@@ -252,6 +252,8 @@
       "kind": "net_metering",
       "id": "kerala-2025-net-metering",
       "name": "Net metering under the 2025 regulations",
+      "plain": "Kerala's 2025 rules",
+      "left_out": "Not worked out: selling all your solar power to the grid, which the disputed 2025 rules allow, with a higher price for battery power at peak.",
       "status": {
         "state": "disputed",
         "positions": [
@@ -452,6 +454,8 @@
       "kind": "net_billing",
       "id": "kerala-2025-net-billing",
       "name": "Net billing under the 2025 regulations",
+      "plain": "Kerala's 2025 rules",
+      "left_out": "Not worked out: selling all your solar power to the grid, which the disputed 2025 rules allow, with a higher price for battery power at peak.",
       "status": {
         "state": "disputed",
         "positions": [
@@ -545,6 +549,8 @@
       "kind": "net_metering",
       "id": "kerala-2020-net-metering",
       "name": "Net metering under the 2020 regulations",
+      "plain": "Kerala's 2020 rules",
+      "left_out": "Not worked out: selling all your solar power to the grid, which the disputed 2025 rules allow, with a higher price for battery power at peak.",
       "status": {
         "state": "disputed",
         "positions": [

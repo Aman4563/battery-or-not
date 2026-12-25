@@ -413,6 +413,10 @@ class NetMetering(Model):
     kind: Literal["net_metering"]
     id: str
     name: str
+    plain: str | None = None
+    """What an answer worked out on these rules says that it stands on."""
+    left_out: str | None = None
+    """A way of these rules that isn't worked out, as a whole sentence for the answer."""
     status: Status
     limits: Limits
     netting: Netting
@@ -443,6 +447,10 @@ class NetBilling(Model):
     kind: Literal["net_billing"]
     id: str
     name: str
+    plain: str | None = None
+    """What an answer worked out on these rules says that it stands on."""
+    left_out: str | None = None
+    """A way of these rules that isn't worked out, as a whole sentence for the answer."""
     status: Status
     limits: Limits
     export_rate: UnitRate
