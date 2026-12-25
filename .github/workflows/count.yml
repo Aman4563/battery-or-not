@@ -1,0 +1,23 @@
+name: Count whole years
+
+on:
+  push:
+    branches: [runs/second-source-count]
+
+permissions:
+  contents: read
+
+jobs:
+  terms:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the public archive of RECON-SL and check its sum
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/data.zip" https://zenodo.org/api/records/15023048/files/data.zip/content
+          echo "dcdac5809b4da6b6362519d33112a5f9  $RUNNER_TEMP/data.zip" | md5sum -c -
+      - run: sudo apt-get install -y -q poppler-utils >/dev/null || true
+      - run: python3 scripts/count/terms.py "$RUNNER_TEMP/data.zip"
