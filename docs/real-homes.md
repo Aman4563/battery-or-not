@@ -3,7 +3,8 @@
 The rules were written before any file with real homes was opened, and before any rule or planner ran on
 one. **One rule was changed after it was seen which days are missing**, and before any cost was worked out for
 a real home. That, and what was added since, stands under [Changes](#changes). The code is
-[`real_homes.py`](../src/batteryornot/real_homes.py).
+[`real_homes.py`](../src/batteryornot/real_homes.py). How many homes can be used, and why the others can't, is
+on [a page of its own](data-profile.md).
 
 ## The data
 
@@ -251,3 +252,6 @@ described, and decides nothing.
   out.
 - **26 December 2026, Mathura.** This page said that the data holds the year in full. That was wrong. In
   Mathura the rows end on 20 February 2021, so no home there can be used.
+- **26 December 2026, the screening.** All 84 homes were judged once the change above was public. By the rules as
+  first written no home can be used, and by the changed rules 11 can, [all in Bareilly](data-profile.md). No rule
+  changed after that.

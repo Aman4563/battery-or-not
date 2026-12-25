@@ -18,7 +18,8 @@ There is also a bill calculator, used from Python: see [how a bill is worked out
 A [simulator](docs/simulator.md) runs simple battery rules through a year, and a
 [planner](docs/planner.md) plans the battery against the whole monthly bill. The homes are made up,
 so its figures only show that it works. They don't say whether a battery pays.
-The [rules for using real homes](docs/real-homes.md) are fixed, but no real home is in the project yet.
+By the [rules for real homes](docs/real-homes.md), 11 of 84 homes can be used: see
+[what the data holds](docs/data-profile.md). No tariff or battery has touched a real home yet.
 
 This is not financial advice.
 

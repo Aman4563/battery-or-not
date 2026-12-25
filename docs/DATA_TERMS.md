@@ -23,7 +23,8 @@ data, with funding from the Energy Sector Management Assistance Program (ESMAP).
 
 Household use and car trips are made up by a formula in `home.py`. They are not data from real people.
 
-There are real homes too, but none is used in a calculation yet. They come from *High frequency smart
+There are real homes too. So far only [their use and their power cuts](data-profile.md) have been added up,
+and no cost has been worked out for one. They come from *High frequency smart
 meter data from two districts in India (Mathura and Bareilly)*, version 2.0, by Shalu Agrawal, Sunil Mani,
 Karthik Ganesan and Abhishek Jain of the Council on Energy, Environment and Water,
 [doi:10.7910/DVN/GOCHJH](https://doi.org/10.7910/DVN/GOCHJH), under

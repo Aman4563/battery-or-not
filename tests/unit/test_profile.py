@@ -1,7 +1,10 @@
-"""What is said about the real homes. All homes here are made up."""
+"""What is said about the real homes. All homes here are made up, but for the test of the page."""
 
+import re
 from calendar import monthrange
+from pathlib import Path
 
+from batteryornot import listing
 from batteryornot.listing import City, Group, Home
 from batteryornot.profile import bands, monthly, profile
 from batteryornot.real_homes import FEW_HOURS, LONG_GAP, MONTHS, SOURCE_ENDS, HomeLoad
@@ -86,3 +89,12 @@ def test_only_usable_tuning_homes_are_described() -> None:
 def test_without_a_usable_tuning_home_the_tables_end_there() -> None:
     text = list(profile(HOMES, Screened(VERDICTS, {}, {})))
     assert text[-1] == "No tuning home can be used, so there is none to describe."
+
+
+def test_the_page_describes_no_home_that_is_kept_apart() -> None:
+    page = Path(__file__).resolve().parents[2] / "docs" / "data-profile.md"
+    text = page.read_text(encoding="utf-8")
+    group = {home.home: home.group for home in listing.homes()}
+    described = re.findall(r"^\| (home-\d+) ", text, re.MULTILINE)
+    assert {group[home] for home in described} == {"tuning"}
+    assert "| Homes | 28 | 9 | 9 | 22 | 8 | 8 | 84 |" in text
