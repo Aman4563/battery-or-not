@@ -84,4 +84,29 @@ This is not financial advice.
 - On random homes: using more never lowers a bill, units are never created, and splitting the steps
   changes nothing
 
+- Further [cases](../tests/fixtures/year) worked by hand for reading the meter, carrying a bank into the
+  next month and settling it on 31 March
+
+No hand-worked case covers these:
+
+- A grid support charge that starts part way through a year, or a year that crosses a change of tariff
+- A two-month bill in Kerala, and the other items that a tariff file lists as left out
+- A whole year of twelve months
+
 The hand-worked bills were not compared with bills from the suppliers.
+
+## In the browser
+
+[`web/src/engine`](../web/src/engine) holds the tariff reader, the meter, the bill, the simulator and the
+simple rules in TypeScript. It reads the same tariff files as Python. Energy and money are whole
+numbers. Where a product can pass 2^53 it is worked out as a BigInt, and a total that can't be held
+exactly is refused.
+
+```sh
+cd web && npm ci && npm run check && npm test
+```
+
+The tests run the same hand-worked cases in TypeScript. They also give both engines random made-up
+cases and compare them to the paisa and the watt-hour: over 10,000 months under every tariff, scheme and
+reading, and over 200 days of the simulator with each rule. This shows that the two agree. It does not
+show that a bill is right, since both can share one mistake.

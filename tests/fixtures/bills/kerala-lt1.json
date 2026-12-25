@@ -1231,5 +1231,39 @@
   "total": "4837.50",
   "bank_after_wh": 0,
   "credit_after": "0"
+ },
+ {
+  "name": "2025 rules, 12 kW plant: under 300 banked units used, one grid support rate",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 15,
+   "solar_kw": 12,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "08:00": 100,
+   "18:00": 100,
+   "23:30": 100
+  },
+  "exported": {
+   "08:00": 900
+  },
+  "generated": 1200,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 300 + 1200 - 900 = 600, so fixed 310. 800 banked; off-peak 100 needs 117.648 (rounded up to a Wh), peak 100 needs 133.334, leaving 549.018. Rents 70. Banked units used outside solar hours 200 x 0.50 = 100.00. Surplus units pay 310 + 70 + 100 = 480.00 at 2.79: 172.044, leaving 376.974; 2% of that is 7.539",
+  "lines": [
+   "310.00",
+   "15.00",
+   "20.00",
+   "35.00",
+   "100.00",
+   "-480.00"
+  ],
+  "total": "0.00",
+  "bank_after_wh": 369435,
+  "credit_after": "0"
  }
 ]
