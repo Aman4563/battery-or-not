@@ -264,6 +264,7 @@
   "missing": [
     {
       "item": "Whether the grid support charge is being billed yet",
+      "plain": "whether a grid support charge is billed yet",
       "about": "grid_support",
       "why": "The order says that it starts once rooftop solar reaches 5,000 MW, and that this has been reported. No page was found that shows when billing began. Until it does, the company keeps 12% of the units sent to the grid instead.",
       "could_change_answer": true,
@@ -279,9 +280,11 @@
     },
     {
       "item": "Fuel adjustment charge",
+      "plain": "the fuel surcharge",
+      "margin": "1.25",
       "about": "other",
       "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
-      "could_change_answer": false,
+      "could_change_answer": true,
       "searched_on": "2026-12-23",
       "cite": []
     }

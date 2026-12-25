@@ -1,0 +1,246 @@
+{
+ "title": "What sellers ask for home batteries",
+ "note": "Web list prices and sellers' own words, read on the date shown. Not a recommendation of any seller or battery. Each price is for the battery alone: no page names installation or an inverter as included. No page states a usable capacity, so prices are per nominal kWh. The depths of discharge that some pages name are used to count their cycle claims.",
+ "gst_percent": 18,
+ "marketplace_reason": "On a marketplace listing the reseller types the terms and the page shows no date, so its warranty and cycles are left out of the ends of the range.",
+ "longest_years": {
+  "years": 15,
+  "reason": "An assumption in the battery's favour. 6,000 claimed cycles at one a day would be 16 years, and no seller promises that."
+ },
+ "highest_interest": {
+  "percent": "8.65",
+  "what": "External benchmark rate of State Bank of India, which its home loans follow, from 15 December 2026",
+  "link": "https://sbi.bank.in/web/interest-rates/interest-rates",
+  "read_on": "2026-12-25"
+ },
+ "offers": [
+  {
+   "seller": "Aqueouss",
+   "model": "5kWh wall-mounted ESS 51.2V 100Ah",
+   "link": "https://aqueouss.in/products/5kwh-wall-mounted-ess-lifepo4-battery-51-2v-100ah/",
+   "read_on": "2026-12-25",
+   "kwh": "5.12",
+   "kwh_basis": "nominal, stated",
+   "price": "66999",
+   "gst": "included",
+   "price_words": "Base Price (Excluding GST) ₹56,778.81; GST (18%) ₹10,220.19",
+   "warranty_years": 5,
+   "warranty_words": "Warranty: 5 Years",
+   "cycles": [
+    {
+     "claimed": 3500,
+     "depth_percent": null
+    },
+    {
+     "claimed": 6000,
+     "depth_percent": null
+    }
+   ],
+   "cycle_words": "3500/6000",
+   "marketplace": false
+  },
+  {
+   "seller": "Aqueouss",
+   "model": "10kWh ESS 51.2V 200Ah",
+   "link": "https://aqueouss.in/products/10kwh-ess-battery-51-2v-200ah/",
+   "read_on": "2026-12-25",
+   "kwh": "10.24",
+   "kwh_basis": "nominal, stated",
+   "price": "133999",
+   "gst": "included",
+   "price_words": "Base Price (Excluding GST) ₹113,558.47; GST (18%) ₹20,440.53",
+   "warranty_years": 5,
+   "warranty_words": "5 YEAR WARRANTY",
+   "cycles": [
+    {
+     "claimed": 3500,
+     "depth_percent": null
+    },
+    {
+     "claimed": 6000,
+     "depth_percent": null
+    }
+   ],
+   "cycle_words": "3500/6000",
+   "marketplace": false
+  },
+  {
+   "seller": "Aqueouss",
+   "model": "2.56kWh inverter battery 12.8V 200Ah",
+   "link": "https://aqueouss.in/products/12-8v-200ah-inverter-lifepo4-battery/",
+   "read_on": "2026-12-25",
+   "kwh": "2.56",
+   "kwh_basis": "nominal, stated",
+   "price": "31999",
+   "gst": "included",
+   "price_words": "Base Price (Excluding GST) ₹27,117.80; GST (18%) ₹4,881.20",
+   "warranty_years": 5,
+   "warranty_words": "Warranty: 5 Years",
+   "cycles": [
+    {
+     "claimed": 3500,
+     "depth_percent": null
+    },
+    {
+     "claimed": 6000,
+     "depth_percent": null
+    }
+   ],
+   "cycle_words": "3500/6000",
+   "marketplace": false
+  },
+  {
+   "seller": "Robocraft",
+   "model": "12V 5kWh LiFePO4 ESS (12.8V, about 390Ah)",
+   "link": "https://robocraftstore.com/product/12v-5kwh-lifepo4-lithium-battery-energy-storage-ess/",
+   "read_on": "2026-12-25",
+   "kwh": "5.0",
+   "kwh_basis": "nominal, stated",
+   "price": "67500",
+   "gst": "included",
+   "price_words": "₹67,500 Inc GST",
+   "warranty_years": null,
+   "warranty_words": "none for this pack",
+   "cycles": [],
+   "cycle_words": null,
+   "marketplace": false
+  },
+  {
+   "seller": "UTL Solar (upsinverter.com)",
+   "model": "25.6V 100Ah",
+   "link": "https://www.upsinverter.com/utl/product/lithium-ion-lifepo4-lfp-battery-25-6v-100ah-sm/",
+   "read_on": "2026-12-25",
+   "kwh": "2.56",
+   "kwh_basis": "nominal, stated",
+   "price": "38990",
+   "gst": "included",
+   "price_words": "(Inclusive of all Taxes)",
+   "warranty_years": 5,
+   "warranty_words": "Warranty: 5 Years",
+   "cycles": [
+    {
+     "claimed": 3000,
+     "depth_percent": 80
+    },
+    {
+     "claimed": 3500,
+     "depth_percent": 80
+    }
+   ],
+   "cycle_words": "3000-3500 at 80% DoD",
+   "marketplace": false
+  },
+  {
+   "seller": "UTL Solar (upsinverter.com)",
+   "model": "51.2V 100Ah LP100-PM",
+   "link": "https://www.upsinverter.com/utl/product/51-2v-100ah-lithium-battery-ulibes-51-2v100ah-lp100-pm/",
+   "read_on": "2026-12-25",
+   "kwh": "5.12",
+   "kwh_basis": "nominal, stated (5120 Wh)",
+   "price": "79970",
+   "gst": "included",
+   "price_words": "(Inclusive of all Taxes)",
+   "warranty_years": 5,
+   "warranty_words": "Warranty: 5 Years",
+   "cycles": [],
+   "cycle_words": null,
+   "marketplace": false
+  },
+  {
+   "seller": "MuscleGrid",
+   "model": "Thunder Pro 51.2V 100Ah",
+   "link": "https://musclegrid.in/store/p/mg-51-2v-100ah-lithium-battery-lifepo4-lcd-display-smart-bms-with-acti/",
+   "read_on": "2026-12-25",
+   "kwh": "5.12",
+   "kwh_basis": "worked out 51.2V x 100Ah; page says about 5.1",
+   "price": "82570",
+   "gst": "not stated",
+   "price_words": "₹82,570",
+   "warranty_years": 5,
+   "warranty_words": "Standard — 5-Year Full Warranty",
+   "cycles": [],
+   "cycle_words": null,
+   "marketplace": false,
+   "other_warranty": "8 years' full warranty for 20% more, or 6 months on the hardware for 7% less"
+  },
+  {
+   "seller": "Lion Battery",
+   "model": "48V 100Ah (51.2V) inverter battery",
+   "link": "https://lionbattery.in/shop/lithium-battery/home-inverter-batteries/48v-100ah-lifepo%E2%82%84-inverter-battery-51-2v-rechargeable-lithium-battery/",
+   "read_on": "2026-12-25",
+   "kwh": "5.12",
+   "kwh_basis": "nominal, stated (5120 Wh)",
+   "price": "86398.31",
+   "gst": "excluded",
+   "price_words": "₹86,398.31 Price Excluding Tax",
+   "warranty_years": null,
+   "warranty_words": "no warranty stated",
+   "cycles": [
+    {
+     "claimed": 4000,
+     "depth_percent": null
+    }
+   ],
+   "cycle_words": "4000+",
+   "marketplace": false
+  },
+  {
+   "seller": "Waaree",
+   "model": "51.2V 100Ah 5.12 kWh rack-mount",
+   "link": "https://shop.waaree.com/waaree-51-2v-100ah-lifepo4-lithium-battery-5-12-kwh-energy-storage-advanced-bms-protection-5-year-warranty/",
+   "read_on": "2026-12-25",
+   "kwh": "5.12",
+   "kwh_basis": "nominal, stated",
+   "price": "112998.99",
+   "gst": "included",
+   "price_words": "Inclusive of all taxes",
+   "warranty_years": 5,
+   "warranty_words": "5 Year Warranty",
+   "cycles": [
+    {
+     "claimed": 3000,
+     "depth_percent": 90
+    }
+   ],
+   "cycle_words": "over 3000 at 90% DoD",
+   "marketplace": false
+  },
+  {
+   "seller": "V-Mitra Energy Installers (IndiaMART)",
+   "model": "AR4 Tech 51.2V 200Ah",
+   "link": "https://www.indiamart.com/proddetail/51-2v-200ah-lithium-battery-for-solar-2854872010412.html",
+   "read_on": "2026-12-25",
+   "kwh": "10.24",
+   "kwh_basis": "worked out 51.2V x 200Ah; page says 10kWh",
+   "price": "168000",
+   "gst": "excluded",
+   "price_words": "Excluding all taxes",
+   "warranty_years": 10,
+   "warranty_words": "Warranty 10 Years",
+   "cycles": [],
+   "cycle_words": null,
+   "marketplace": true
+  },
+  {
+   "seller": "Micromak Renewable Energy (IndiaMART)",
+   "model": "Deye SE-F5 Plus",
+   "link": "https://www.indiamart.com/proddetail/deye-lv-battery-se-f5-plus-2859392483097.html",
+   "read_on": "2026-12-25",
+   "kwh": "5.12",
+   "kwh_basis": "nominal, stated",
+   "price": "85352",
+   "gst": "excluded",
+   "price_words": "Excluding all taxes",
+   "warranty_years": 1,
+   "warranty_words": "Warranty 1 Year",
+   "cycles": [
+    {
+     "claimed": 2000,
+     "depth_percent": 90
+    }
+   ],
+   "cycle_words": "2000",
+   "marketplace": true
+  }
+ ]
+}

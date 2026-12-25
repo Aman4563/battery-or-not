@@ -252,6 +252,8 @@
       "kind": "net_metering",
       "id": "kerala-2025-net-metering",
       "name": "Net metering under the 2025 regulations",
+      "plain": "Kerala's 2025 rules",
+      "left_out": "Not worked out: selling all your solar power to the grid, which the disputed 2025 rules allow, with a higher price for battery power at peak.",
       "status": {
         "state": "disputed",
         "positions": [
@@ -452,6 +454,8 @@
       "kind": "net_billing",
       "id": "kerala-2025-net-billing",
       "name": "Net billing under the 2025 regulations",
+      "plain": "Kerala's 2025 rules",
+      "left_out": "Not worked out: selling all your solar power to the grid, which the disputed 2025 rules allow, with a higher price for battery power at peak.",
       "status": {
         "state": "disputed",
         "positions": [
@@ -545,6 +549,8 @@
       "kind": "net_metering",
       "id": "kerala-2020-net-metering",
       "name": "Net metering under the 2020 regulations",
+      "plain": "Kerala's 2020 rules",
+      "left_out": "Not worked out: selling all your solar power to the grid, which the disputed 2025 rules allow, with a higher price for battery power at peak.",
       "status": {
         "state": "disputed",
         "positions": [
@@ -663,6 +669,8 @@
   "missing": [
     {
       "item": "How slabs apply to a two-month bill",
+      "plain": "how Kerala splits a two-month bill",
+      "only": "homes_without_solar",
       "about": "other",
       "why": "The slabs are set per month, but homes without solar are billed every two months. No official page was found that shows how the units are split. Homes with solar are billed monthly.",
       "could_change_answer": true,
@@ -682,14 +690,17 @@
     },
     {
       "item": "Fuel surcharge",
+      "plain": "the fuel surcharge",
+      "margin": "1.25",
       "about": "other",
       "why": "It changes from month to month, so no single rate holds for the whole tariff period.",
-      "could_change_answer": false,
+      "could_change_answer": true,
       "searched_on": "2026-12-23",
       "cite": []
     },
     {
       "item": "Year-end payment under the 2020 regulations",
+      "plain": "what Kerala pays for unused solar units under its 2020 rules",
       "about": "year_end",
       "why": "The regulator sets it each year. The latest found is Rs 3.26 for units left on 31 March 2025. None was found for later years, and payment for 2025-26 is held up by the court case.",
       "could_change_answer": true,

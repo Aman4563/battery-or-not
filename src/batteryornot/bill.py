@@ -453,7 +453,14 @@ def _missing(
         skip.add("year_end")
     if net_metering is None or grid_support_rule(home, net_metering) is None:
         skip.add("grid_support")
-    return tuple(gap for gap in tariff.missing if gap.about not in skip)
+    return tuple(gap for gap in tariff.missing if gap.about not in skip and gap_applies(gap, home))
+
+
+def gap_applies(gap: Missing, home: Home) -> bool:
+    """Whether the home is one that the text of the item is about."""
+    if gap.only == "homes_without_solar" and home.scheme:
+        return False
+    return home.contract_w > (gap.above_load_kw or 0) * 1000
 
 
 def bill(

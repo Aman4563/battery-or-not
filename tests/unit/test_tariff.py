@@ -249,12 +249,12 @@ def test_missing_items() -> None:
     assert found == {
         ("bihar-ds2", "subsidy", True, None),
         ("bihar-ds2", "duty", True, None),
+        ("bihar-ds2", "other", True, None),
         ("bihar-ds2", "other", False, None),
         ("kerala-lt1", "other", True, None),
-        ("kerala-lt1", "other", False, None),
         ("kerala-lt1", "year_end", True, None),
         ("maharashtra-lt1b", "grid_support", True, 10),
-        ("maharashtra-lt1b", "other", False, None),
+        ("maharashtra-lt1b", "other", True, None),
     }
     assert [len(t.load(i).missing) for i in IDS] == [5, 3, 2]
 
@@ -543,3 +543,16 @@ def test_the_command_shows_disputes_and_gaps() -> None:
     assert result.exit_code == 0
     assert "Net billing under the 2025 regulations (disputed)" in result.output
     assert "not included, could change the answer: State subsidy in 2026-27" in result.output
+
+
+def test_kerala_schemes_say_what_the_sentence_stands_on_and_leaves_out() -> None:
+    said = {s.id: (s.plain, s.left_out) for i in IDS for s in t.load(i).solar}
+    note = (
+        "Not worked out: selling all your solar power to the grid, which the disputed 2025 rules "
+        "allow, with a higher price for battery power at peak."
+    )
+    assert {i: found for i, found in said.items() if found != (None, None)} == {
+        "kerala-2020-net-metering": ("Kerala's 2020 rules", note),
+        "kerala-2025-net-metering": ("Kerala's 2025 rules", note),
+        "kerala-2025-net-billing": ("Kerala's 2025 rules", note),
+    }

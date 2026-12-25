@@ -1081,5 +1081,189 @@
   "total": "155.60",
   "bank_after_wh": 0,
   "credit_after": "0"
+ },
+ {
+  "name": "50 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 50
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "50 x 3.35 = 167.50; fixed 130; rent 15; duty 10% of 167.50 = 16.75",
+  "lines": [
+   "167.50",
+   "130.00",
+   "15.00",
+   "16.75"
+  ],
+  "total": "329.25",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "100 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 100
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "167.50 + 50 x 4.25 = 212.50; fixed 175; rent 15; duty 10% of 380.00 = 38.00",
+  "lines": [
+   "167.50",
+   "212.50",
+   "175.00",
+   "15.00",
+   "38.00"
+  ],
+  "total": "608.00",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "150 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 150
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "380.00 + 50 x 5.35 = 267.50; fixed 205; rent 15; duty 10% of 647.50 = 64.75",
+  "lines": [
+   "167.50",
+   "212.50",
+   "267.50",
+   "205.00",
+   "15.00",
+   "64.75"
+  ],
+  "total": "932.25",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "200 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 200
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "647.50 + 50 x 7.20 = 360.00; fixed 215; rent 15; duty 10% of 1007.50 = 100.75",
+  "lines": [
+   "167.50",
+   "212.50",
+   "267.50",
+   "360.00",
+   "215.00",
+   "15.00",
+   "100.75"
+  ],
+  "total": "1338.25",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "300 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 300
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "300 x 6.75 = 2025.00; fixed 240; rent 15; duty 202.50",
+  "lines": [
+   "2025.00",
+   "240.00",
+   "15.00",
+   "202.50"
+  ],
+  "total": "2482.50",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "500 units, three phase",
+  "home": {
+   "phase": "three_phase"
+  },
+  "month": "2026-06",
+  "imported": {
+   "06:00": 500
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "500 x 8.25 = 4125.00; fixed 285; rent 15; duty 412.50",
+  "lines": [
+   "4125.00",
+   "285.00",
+   "15.00",
+   "412.50"
+  ],
+  "total": "4837.50",
+  "bank_after_wh": 0,
+  "credit_after": "0"
+ },
+ {
+  "name": "2025 rules, 12 kW plant: under 300 banked units used, one grid support rate",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 15,
+   "solar_kw": 12,
+   "scheme": "kerala-2025-net-metering"
+  },
+  "month": "2026-06",
+  "imported": {
+   "08:00": 100,
+   "18:00": 100,
+   "23:30": 100
+  },
+  "exported": {
+   "08:00": 900
+  },
+  "generated": 1200,
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "Uses 300 + 1200 - 900 = 600, so fixed 310. 800 banked; off-peak 100 needs 117.648 (rounded up to a Wh), peak 100 needs 133.334, leaving 549.018. Rents 70. Banked units used outside solar hours 200 x 0.50 = 100.00. Surplus units pay 310 + 70 + 100 = 480.00 at 2.79: 172.044, leaving 376.974; 2% of that is 7.539",
+  "lines": [
+   "310.00",
+   "15.00",
+   "20.00",
+   "35.00",
+   "100.00",
+   "-480.00"
+  ],
+  "total": "0.00",
+  "bank_after_wh": 369435,
+  "credit_after": "0"
  }
 ]

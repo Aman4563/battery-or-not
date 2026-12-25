@@ -413,6 +413,10 @@ class NetMetering(Model):
     kind: Literal["net_metering"]
     id: str
     name: str
+    plain: str | None = None
+    """What an answer worked out on these rules says that it stands on."""
+    left_out: str | None = None
+    """A way of these rules that isn't worked out, as a whole sentence for the answer."""
     status: Status
     limits: Limits
     netting: Netting
@@ -443,6 +447,10 @@ class NetBilling(Model):
     kind: Literal["net_billing"]
     id: str
     name: str
+    plain: str | None = None
+    """What an answer worked out on these rules says that it stands on."""
+    left_out: str | None = None
+    """A way of these rules that isn't worked out, as a whole sentence for the answer."""
     status: Status
     limits: Limits
     export_rate: UnitRate
@@ -458,6 +466,14 @@ class Missing(Model):
     """Something a real bill has that this file can't state, and why."""
 
     item: str
+    plain: str | None = None
+    """The item in everyday words, for the sentence. Given if it could change an answer."""
+    margin: str | None = None
+    """How many times as much a battery's saving must be off for this item to turn an answer, for
+    an item that is smaller than most. None takes the margin that every unknown is held to.
+    """
+    only: Literal["homes_without_solar"] | None = None
+    """The homes that the item is about, where it isn't every home."""
     about: Literal["duty", "year_end", "subsidy", "grid_support", "other"]
     why: str
     could_change_answer: bool
@@ -465,6 +481,12 @@ class Missing(Model):
     """Matters only to homes with a larger connected load than this."""
     searched_on: date
     cite: tuple[Cite, ...] = ()
+
+    @model_validator(mode="after")
+    def _plain(self) -> Self:
+        if (self.plain is not None) != self.could_change_answer:
+            raise ValueError("an item that could change an answer, and only one, has plain words")
+        return self
 
 
 class Tariff(Model):

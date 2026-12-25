@@ -590,5 +590,32 @@
   "total": "3039.66",
   "bank_after_wh": 0,
   "credit_after": "0"
+ },
+ {
+  "name": "25 kW load, three phase: two blocks above 10 kW",
+  "home": {
+   "phase": "three_phase",
+   "contract_kw": 25
+  },
+  "month": "2026-06",
+  "imported": {
+   "00:00": 200
+  },
+  "exported": {},
+  "peak_kw": 1,
+  "bank_wh": 0,
+  "credit": "0",
+  "working": "100 x 3.96 = 396.00; 100 x 10.80 = 1080.00; wheeling 200 x 1.60 = 320.00; fixed 435; 15 kW above 10 is two blocks of 10, 2 x 215 = 430; duty 16% of 2661.00 = 425.76",
+  "lines": [
+   "396.00",
+   "1080.00",
+   "320.00",
+   "435.00",
+   "430.00",
+   "425.76"
+  ],
+  "total": "3086.76",
+  "bank_after_wh": 0,
+  "credit_after": "0"
  }
 ]

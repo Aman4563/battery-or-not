@@ -58,7 +58,7 @@ Rs 21.23 more if the dearest hours are cancelled first, and Rs 86.30 more if the
 |---|---|
 | Bihar's subsidy is not counted, because its 2026-27 terms were not found. If it is still paid, a saved unit is worth less | Yes |
 | Bihar's duty is not counted. With it, a saved unit is worth more | No |
-| Fuel surcharges are not counted. They are usually an extra cost on each unit | Usually no |
+| Fuel surcharges are not counted. A battery loses some of what it stores, so a home buys or uses up a little more with one, and would pay the surcharge on that | Yes, a little, without solar and where units cancel one for one. No under Kerala's 2025 rules, and in Bihar if left-over units cancel off-peak use alone |
 | Rebates for paying early or online are not counted | Slightly yes |
 | Bihar's unused units lapse on 31 March, as the rule says. A draft would pay for them | Yes, if the draft passes |
 | Energy lost in a battery counts as use, for Kerala's fixed charge | No |
@@ -84,4 +84,31 @@ This is not financial advice.
 - On random homes: using more never lowers a bill, units are never created, and splitting the steps
   changes nothing
 
+- Further [cases](../tests/fixtures/year) worked by hand for reading the meter, carrying a bank into the
+  next month and settling it on 31 March
+
+No hand-worked case covers these:
+
+- A grid support charge that starts part way through a year, or a year that crosses a change of tariff
+- A two-month bill in Kerala, and the other items that a tariff file lists as left out
+- A whole year of twelve months, or a year that crosses December
+- Which homes a solar scheme refuses, by start date, plant size and load, and which readings `ways()`
+  lists. Python tests check these, and the random cases below check that TypeScript agrees
+
 The hand-worked bills were not compared with bills from the suppliers.
+
+## In the browser
+
+[`web/src/engine`](../web/src/engine) holds the tariff reader, the meter, the bill, the simulator and the
+simple rules in TypeScript. It reads the same tariff files as Python. Energy and money are whole
+numbers. Where a product can pass 2^53 it is worked out as a BigInt, and a total that can't be held
+exactly is refused.
+
+```sh
+cd web && npm ci && npm run check && npm test
+```
+
+The tests run the same hand-worked cases in TypeScript. They also give both engines random made-up
+cases and compare them to the paisa and the watt-hour: over 10,000 months under every tariff, scheme and
+reading, and over 200 days of the simulator with each rule. This shows that the two agree. It does not
+show that a bill is right, since both can share one mistake.

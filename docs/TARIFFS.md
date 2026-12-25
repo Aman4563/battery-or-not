@@ -28,6 +28,15 @@ Which solar rules apply in Kerala is not settled. The file holds both sets and m
 The court order was read in a copy on a news site, and the Assembly's answer in the original Malayalam.
 We found no later court order. If you have solar in Kerala, ask your section office which rules it uses.
 
+**Not worked out: gross metering.** The [2025 rules](https://dev.erckerala.org/api/storage/final-regulations/BDm5OZBLIuAbHoyTX0xoploDz82DbFy1O6klxxfS.pdf), stayed with the rest, let every home choose
+it (Regulation 8.1, page 19). The home sells all of its solar power and buys all that it uses. Solar power
+earns Rs 3.63 a unit, and Rs 7.50 in peak hours if it is supplied from a battery (Regulation 30.5,
+page 45). That can make a battery worth more than the answers here allow for.
+
+**The solar year ends on 31 March.** The [2020 rules](https://dev.erckerala.org/api/storage/final-regulations/E0cWWNYoa4k5QrVr5qliTZPepkm3JncnBp0za7eT.pdf) define the settlement period for solar as
+October to September (Regulation 2 (bk), page 11). We settle on 31 March, as the regulator does when it
+sets the rate for units left over: its [order](https://dev.erckerala.org/api/storage/orders/8OvIohGVkqtZsEt6eXpgIXQKKwuW77zq45NFXPZy.pdf) settles units as on 31 March 2025 (page 15).
+
 ## Unclear: Bihar's solar rule
 
 When a home with solar is on time-of-day prices, Bihar's 2018 rule nets each part of the day first.
@@ -57,8 +66,10 @@ A rate with no official page is left out, not estimated. These could change the 
   reported. Until then the company keeps 12% of the units such homes send to the grid, if their solar is
   from 30 March 2020 or later.
 
-Fuel surcharges, and rebates that depend on how a bill is paid, are also left out. Each file lists its own
-gaps with the reason.
+- **The fuel surcharge,** in all three states. It changes from month to month. It is small beside the
+  others, and the [one sentence](answer.md) holds it to a smaller margin.
+
+Rebates that depend on how a bill is paid are also left out. Each file lists its own gaps with the reason.
 
 ## Checking
 

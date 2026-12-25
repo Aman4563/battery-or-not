@@ -1,0 +1,44 @@
+[
+ {
+  "name": "Kerala: an hour across 23:30 is split, and gives the peak",
+  "tariff": "kerala-lt1",
+  "month": "2026-06",
+  "minutes": 60,
+  "steps": [{"day": 1, "at": "23:00", "imported": 1001, "exported": 0}],
+  "working": "Kerala's peak export hours end at 23:30. Half of 1001 Wh, rounded down, falls before it",
+  "imported": {"22:00": 500, "23:30": 501},
+  "exported": {},
+  "peak_w": 1001
+ },
+ {
+  "name": "Kerala: a quarter of an hour of 500 Wh is a 2 kW peak",
+  "tariff": "kerala-lt1",
+  "month": "2026-06",
+  "minutes": 15,
+  "steps": [
+   {"day": 1, "at": "05:45", "imported": 500, "exported": 0},
+   {"day": 30, "at": "23:45", "imported": 0, "exported": 7}
+  ],
+  "working": "500 Wh in 0.25 h = 2000 W",
+  "imported": {"00:00": 500},
+  "exported": {"23:30": 7},
+  "peak_w": 2000
+ },
+ {
+  "name": "Bihar: each part of the day of clause 8.1 is added up apart",
+  "tariff": "bihar-ds2",
+  "month": "2026-06",
+  "minutes": 60,
+  "steps": [
+   {"day": 1, "at": "08:00", "imported": 100, "exported": 0},
+   {"day": 1, "at": "09:00", "imported": 0, "exported": 200},
+   {"day": 2, "at": "17:00", "imported": 300, "exported": 0},
+   {"day": 3, "at": "23:00", "imported": 400, "exported": 0},
+   {"day": 4, "at": "09:00", "imported": 50, "exported": 25}
+  ],
+  "working": "Off-peak 09:00 to 17:00, peak 17:00 to 23:00, the rest normal",
+  "imported": {"00:00": 100, "09:00": 50, "17:00": 300, "23:00": 400},
+  "exported": {"09:00": 225},
+  "peak_w": 400
+ }
+]
