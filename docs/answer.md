@@ -54,8 +54,8 @@ It charges evenly until it leaves. It waits until 23:00, and the home's draw fro
 
 The list was chosen from the tariff files: from the hours at which a price or a solar rule changes,
 Bihar's charge on the highest draw of the month, and Kerala's limit of 250 units a month. It was fixed
-before any result of a real home was seen. Bihar's last set was added after a check on made-up homes: its
-night costs less than its evening and more than its day. No tariff here is cheapest at night, so no run
+before any cost was worked out for a real home. Bihar's last set was added after a check on made-up homes:
+its night costs less than its evening and more than its day. No tariff here is cheapest at night, so no run
 fills the battery then. Every way to charge the car that goes with a battery is also in the list without
 one, so the battery gets no credit for what the car does alone. Every home goes through the whole list,
 whatever its state. Without a solar scheme, the rules that sell to the grid are left out.
