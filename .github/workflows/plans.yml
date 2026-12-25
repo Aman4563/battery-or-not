@@ -1,0 +1,30 @@
+name: Plans
+
+# On this branch only. It works on made-up homes and prints counts and times, and no amount.
+on:
+  push:
+    branches: ["runs/plans"]
+
+permissions:
+  contents: read
+
+jobs:
+  plans:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        run: ["year 0 6", "year 1 6", "year 2 6", "year 3 6", "year 4 6", "year 5 6", "month 0 2", "month 1 2"]
+    env:
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run --locked python check/check_plans.py ${{ matrix.run }}
