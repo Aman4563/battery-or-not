@@ -3,7 +3,7 @@
 A battery costs its price spread over the years that it lasts, with interest. It lasts until its
 years or its full cycles are used up, whichever comes first. What it saves is the difference in the
 yearly costs without wear, so that nothing counts twice. At each price and lifetime, the run that is
-best for the battery counts. So a "no" means: not even at its best.
+kindest to the battery counts. So a "no" means: not even in its kindest case.
 """
 
 import itertools
@@ -30,7 +30,7 @@ class Range:
     """What a battery may cost and how long it may last, from the least to the most."""
 
     price: Ends
-    """Paise for each kWh of usable capacity."""
+    """Paise for each kWh of capacity, as sellers state it. All of it is taken as usable."""
     years: Ends
     cycles: Ends
     """Full charges and discharges."""
@@ -91,7 +91,9 @@ class Turn:
 
     years: int
     shape: Shape
-    """"below": it pays only below the price. "every" and "never" hold at every price looked at."""
+    """"below": it pays only below the price. "every": it can pay at every price looked at.
+    "never": it pays at none of them.
+    """
     rupees: int | None
     """Rupees for each kWh, rounded up to the next hundred."""
 
@@ -124,7 +126,7 @@ def yearly_cost(
 ) -> Fraction:
     """What the battery costs in one year, in paise: its price spread over its life as an annuity.
 
-    A full cycle is the usable capacity given out once.
+    A full cycle is the capacity given out once.
     """
     life = Fraction(years)
     if discharged_wh:
@@ -225,7 +227,7 @@ def _turns(results: Sequence[Results], span: Range, capacity_wh: int) -> tuple[T
     """At both ends of the lifetime, the price below which a battery can pay."""
 
     def price(one: Results, years: int, cycles: int, rate: int) -> Fraction:
-        """The price for each kWh, in paise, at which the best run breaks even."""
+        """The price for each kWh, in paise, at which the kindest run breaks even."""
         without = min(one.without.values())
         return max(
             (without - run.cost)
@@ -235,12 +237,11 @@ def _turns(results: Sequence[Results], span: Range, capacity_wh: int) -> tuple[T
 
     found = []
     for years in dict.fromkeys(span.years):
-        # The kindest to a battery, and the unkindest.
+        # The kindest to a battery.
         most = max(price(one, years, span.cycles[1], span.interest[0]) for one in results)
-        least = min(price(one, years, span.cycles[0], span.interest[1]) for one in results)
         if most <= span.price[0]:
             found.append(Turn(years, "never", None))
-        elif least > span.price[1]:
+        elif most > span.price[1]:
             found.append(Turn(years, "every", None))
         else:
             hundreds = -(-most.numerator // (most.denominator * 100 * 100))
@@ -407,11 +408,11 @@ def _clauses(turns: tuple[Turn, ...], assumed: int | None) -> str:
             said.append(f"{only} Rs {turn.rupees:,} per kWh {lasts}")
         else:
             prices = (
-                "at every price we looked at"
+                "can pay at every price we looked at"
                 if turn.shape == "every"
-                else "at none of the prices we looked at"
+                else "pays at none of the prices we looked at"
             )
-            said.append(f"{prices if index else f'It pays {prices}'} {lasts}")
+            said.append(f"{'it' if index else 'It'} {prices} {lasts}")
     return f"{', and '.join(said)}."
 
 

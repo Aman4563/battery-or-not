@@ -148,7 +148,7 @@ def test_turning_points_are_given_at_both_ends_of_the_lifetime() -> None:
     ]
     assert found.sentence == (
         "It depends on the battery. It pays only below Rs 22,000 per kWh if it lasts 10 years, and "
-        "at every price we looked at if it lasts 15." + CAVEAT
+        "it can pay at every price we looked at if it lasts 15." + CAVEAT
     )
 
 
@@ -159,13 +159,26 @@ def test_each_end_of_the_lifetime_has_its_own_shape() -> None:
     )
     assert ask(results(12_000)).sentence == (
         "It depends on the battery. It pays only below Rs 24,000 per kWh if it lasts 10 years, and "
-        "at every price we looked at if it lasts 15." + CAVEAT
+        "it can pay at every price we looked at if it lasts 15." + CAVEAT
     )
     wide = Range((1_000_000, 3_000_000), (10, 15), (100_000, 100_000), (0, 0))
     assert ask(results(9000), span=wide).sentence == (
         "It depends on the battery. It pays only below Rs 18,000 per kWh if it lasts 10 years, and "
         "below Rs 27,000 if it lasts 15." + CAVEAT
     )
+
+
+@pytest.mark.parametrize(
+    ("saves", "shape", "rupees"),
+    [(14_999, "below", 30_000), (15_000, "below", 30_000), (15_001, "every", None)],
+)
+def test_a_turning_price_above_every_offer_is_said_as_every_price(
+    saves: int, shape: str, rupees: int | None
+) -> None:
+    """The highest price is Rs 30,000, and at 10 years it breaks even with Rs 15,000 saved."""
+    span = Range((2_000_000, 3_000_000), (10, 10), (100_000, 100_000), (0, 1000))
+    turn = ask(results(saves), span=span).turns[0]
+    assert (turn.shape, turn.rupees) == (shape, rupees)
 
 
 @pytest.mark.parametrize(
@@ -238,8 +251,9 @@ def test_interest_and_cycles_are_named_when_they_matter() -> None:
     found = ask(results(12_000, discharged_wh=2_500_000), span=span)
     assert found.depends_on == ("cycles", "interest")
     assert found.sentence == (
-        "It depends on the battery. It pays only below Rs 24,000 per kWh if it lasts 10 years. It "
-        "also depends on how many full charges it is rated for and on the interest rate." + CAVEAT
+        "It depends on the battery. It can pay at every price we looked at if it lasts 10 years. "
+        "It also depends on how many full charges it is rated for and on the interest rate."
+        + CAVEAT
     )
 
 
@@ -431,8 +445,8 @@ def test_no_point_inside_the_range_contradicts_the_answer() -> None:
                     for one in readings
                 )
             if turn.shape == "every":
-                assert all(
-                    pays(one, span.price[1], turn.years, span.cycles[0], span.interest[1])
+                assert any(
+                    pays(one, span.price[1], turn.years, span.cycles[1], span.interest[0])
                     for one in readings
                 )
         assert not re.search(r"\bbest\b", found.sentence)

@@ -1,7 +1,9 @@
 """The range of price and life comes from the file of what sellers ask."""
 
 import json
+import re
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -87,3 +89,20 @@ def test_an_offer_without_tax_does_not_move_the_ends_of_the_price() -> None:
 def test_a_visitors_offer_takes_the_place_of_our_assumption_too() -> None:
     offer = FOUND.range().offer(1_500_000, 8)
     assert (offer.own, offer.longest_assumed, offer.years) == (True, False, (8, 8))
+
+
+def test_the_range_on_the_public_page_is_the_one_in_the_file() -> None:
+    page = (Path(__file__).resolve().parents[2] / "docs" / "answer.md").read_text("utf-8")
+    rows = {
+        cells[1].strip(): [float(re.sub(r"[^0-9.]", "", cell)) for cell in cells[2:4]]
+        for cells in (line.split("|") for line in page.splitlines())
+        if len(cells) > 4
+        and cells[1].strip() in ("Price per kWh", "Years", "Full cycles", "Interest")
+    }
+    price, years, cycles, interest = FOUND.range().axes()
+    assert rows == {
+        "Price per kWh": [paise / 100 for paise in price],
+        "Years": list(years),
+        "Full cycles": list(cycles),
+        "Interest": [rate / 100 for rate in interest],
+    }

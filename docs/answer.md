@@ -5,15 +5,15 @@ it depends. It is not financial advice.
 
 ## What a battery costs and saves
 
-- **Cost.** The price for each kWh of usable capacity, times the capacity, spread over the years that it
+- **Cost.** The price for each kWh of capacity as sellers state it, times the capacity, spread over the years that it
   lasts. With interest this is the usual annuity, the same payment each year.
 - **Life.** Its years, or the time it takes to use up its full charges and discharges, whichever ends
-  first. One full cycle is the usable capacity given out once.
+  first. One full cycle is the capacity given out once.
 - **Saving.** The yearly cost without a battery less the yearly cost with one. The cost is the bills and
   the car's missed energy, with no charge for wear, so that the battery is not paid for twice. A battery
   that stays idle saves nothing and still costs its price.
 - **Which run.** Every rule or planner that was tried counts, and at each price and life the one that is
-  best for the battery is taken. The cheapest option without a battery is taken too. Changing when the
+  kindest to the battery is taken. The cheapest option without a battery is taken too. Changing when the
   car charges is one of them.
 
 A battery pays if it saves more than it costs. A tie does not pay.
@@ -64,7 +64,8 @@ be. A battery that saves nothing has no margin to give, and its "no" stands, wit
 When the figures themselves depend, the sentence gives turning points at the shortest and the longest
 lifetime: the price below which a battery can pay. It is worked out for the most cycles, the least
 interest and the reading kindest to a battery, so "only below" holds for all the others. Below that price
-it may still not pay, and the sentence then says what else it depends on.
+it may still not pay, and the sentence then says what else it depends on. Where that
+price is above the highest one looked at, the sentence says that it can pay at every price looked at.
 
 ## Which way the assumptions lean
 
