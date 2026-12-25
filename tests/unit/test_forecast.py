@@ -25,6 +25,7 @@ def view(now: datetime, load_wh: int, solar_wh: int, car: CarView | None = None)
         charge_most_wh=0,
         discharge_most_wh=0,
         capacity_wh=5000,
+        into=950,
         car=car,
         month_taken_wh=0,
         month_sent_wh=0,

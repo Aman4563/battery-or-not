@@ -55,6 +55,8 @@ export type View = {
   /** The most the battery can give the house in this step. */
   discharge_most_wh: number;
   capacity_wh: number;
+  /** How much of a charge the battery keeps, in parts per thousand. */
+  into: number;
   car: CarView | null;
   /** Taken from the grid this month, before this step. A home can read it off its meter. */
   month_taken_wh: number;
@@ -155,8 +157,9 @@ export function months(run: Run, tariff: Tariff): Readings[] {
 const power_wh = (battery: Battery, minutes: number): number =>
   floor_of(battery.power_w, minutes, 60);
 
+/** Rounded up, since `after` rounds down: the last charge then fills it exactly. */
 const charge_most = (battery: Battery, stored: number, power: number): number =>
-  Math.min(power, floor_of(battery.capacity_wh - stored, 1000, battery.into));
+  Math.min(power, ceil_of(battery.capacity_wh - stored, 1000, battery.into));
 
 function discharge_most(battery: Battery, stored: number, power: number, keep = true): number {
   const free = Math.max(stored - (keep ? battery.keep_wh : 0), 0);
@@ -256,6 +259,7 @@ export function simulate(
       charge_most_wh: fill,
       discharge_most_wh: give,
       capacity_wh: battery.capacity_wh,
+      into: battery.into,
       car,
       month_taken_wh: taken,
       month_sent_wh: sent,

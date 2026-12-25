@@ -72,7 +72,8 @@ Most of the gap is already in the sunlight. One year is also compared with a lon
 
 Every rule except the first can also wait with the car, charge it evenly, and hold the draw from the grid
 under a limit. A rule with a battery can keep it from feeding the car, or fill it only partly from the
-grid.
+grid. Until 26 December 2026 a battery told to fill completely stayed one watt-hour short, and bought
+another in every step.
 
 The settings of each rule are chosen on half of the homes. The car's time and the battery's hours are
 tried in every mix, and the rest one at a time until nothing gets cheaper. The cost is measured on the

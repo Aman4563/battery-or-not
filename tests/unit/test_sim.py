@@ -523,8 +523,40 @@ def test_a_partly_filled_battery_still_takes_spare_sun() -> None:
     assert run.steps[3].battery_wh == 1400
     assert run.steps[3].imported_wh == 0
     night = simulate(replace(home, sun=(0,) * len(home.sun)), Battery(8000, 2000), 3000, rule)
-    assert max(night.stored) == pytest.approx(4000, abs=100)
-    assert max(night.stored) <= 4000
+    assert max(night.stored) == 4000
+
+
+@pytest.mark.parametrize("minutes", [60, 30, 15])
+@pytest.mark.parametrize("percent", [100, 75, 50, 25])
+def test_a_full_battery_buys_nothing_more(minutes: int, percent: int) -> None:
+    """Nor does one that is as full as it was told to be. Until 26 December 2026 such a battery
+    stayed one watt-hour short, and bought another in every step.
+    """
+    home = replace(flat_home((), load=400), minutes=minutes)
+    rule = Rule("fills", battery=True, give=(0, 0), fill=(0, 1440), fill_to_percent=percent)
+    for battery in (
+        Battery(5000, 2500),
+        Battery(6080, 3200),
+        Battery(3001, 1500, into=901),
+        Battery(999, 5000, into=873),
+        Battery(13_501, 700, into=1000),
+    ):
+        run = simulate(home, battery, 0, rule)
+        full = battery.capacity_wh * percent // 100
+        reached = run.stored.index(full)
+        assert all(step.battery_wh > 0 for step in run.steps[:reached])
+        assert all(step.battery_wh == 0 for step in run.steps[reached:])
+        assert all(step.imported_wh == 400 for step in run.steps[reached:])
+
+
+@pytest.mark.parametrize("minutes", [60, 30, 15])
+def test_spare_sun_fills_a_battery_to_the_last_watt_hour(minutes: int) -> None:
+    home = replace(flat_home((), load=100, sun=300), minutes=minutes)
+    for battery in (Battery(5000, 2500), Battery(3001, 1500, into=901)):
+        run = simulate(home, battery, 1000, Rule("sun", battery=True))
+        reached = run.stored.index(battery.capacity_wh)
+        assert all(step.battery_wh == 200 for step in run.steps[: reached - 1])
+        assert all(step.exported_wh == 200 for step in run.steps[reached:])
 
 
 def test_a_draw_limit_slows_the_car_and_calls_on_the_battery() -> None:

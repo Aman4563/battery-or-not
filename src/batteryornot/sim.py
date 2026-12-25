@@ -81,6 +81,8 @@ class View:
     discharge_most_wh: int
     """The most the battery can give the house in this step."""
     capacity_wh: int
+    into: int
+    """How much of a charge the battery keeps, in parts per thousand."""
     car: CarView | None
     month_taken_wh: int
     """Taken from the grid this month, before this step. A home can read it off its meter."""
@@ -139,7 +141,8 @@ class Run:
 
 
 def charge_most(battery: Battery, stored: int, minutes: int) -> int:
-    room = (battery.capacity_wh - stored) * 1000 // battery.into
+    """Rounded up, since `after` rounds down: the last charge then fills it exactly."""
+    room = ceil((battery.capacity_wh - stored) * 1000, battery.into)
     return min(battery.power_w * minutes // 60, room)
 
 
@@ -217,6 +220,7 @@ def simulate(
             fill,
             give,
             battery.capacity_wh,
+            battery.into,
             car,
             taken,
             sent,

@@ -3,7 +3,7 @@
 
 import type { HomeYear } from "./home.ts";
 import { days_in, minute_of, parts } from "./meter.ts";
-import { ceil, check, floor_of } from "./num.ts";
+import { ceil, ceil_of, check, floor_of } from "./num.ts";
 import type { Action, View } from "./sim.ts";
 import { DAY } from "./tariff.ts";
 
@@ -97,7 +97,9 @@ function decide(rule: Settings, view: View): Action {
     return { battery_wh: -view.discharge_most_wh || 0, car_wh: car };
   let fill = Math.max(-net, 0);
   if (rule.fill && over && inside(minute, rule.fill)) {
-    let wanted = floor_of(view.capacity_wh, rule.fill_to_percent, 100) - view.stored_wh;
+    const room = floor_of(view.capacity_wh, rule.fill_to_percent, 100) - view.stored_wh;
+    // What has to be bought to store that much, as some is lost on the way in.
+    let wanted = ceil_of(room, 1000, view.into);
     if (most !== null) wanted = Math.min(wanted, most - net);
     fill = Math.max(fill, wanted);
   }

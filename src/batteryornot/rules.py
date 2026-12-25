@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from functools import cache
 from itertools import product
 
+from batteryornot.bill import ceil
 from batteryornot.home import HomeYear
 from batteryornot.sim import Action, View
 from batteryornot.tariff import DAY
@@ -69,7 +70,9 @@ class Rule:
             return Action(-view.discharge_most_wh, car)
         fill = max(-net, 0)
         if self.fill and over and inside(minute, self.fill):
-            wanted = view.capacity_wh * self.fill_to_percent // 100 - view.stored_wh
+            room = view.capacity_wh * self.fill_to_percent // 100 - view.stored_wh
+            # What has to be bought to store that much, as some is lost on the way in.
+            wanted = ceil(room * 1000, view.into)
             if most is not None:
                 wanted = min(wanted, most - net)
             fill = max(fill, wanted)

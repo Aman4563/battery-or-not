@@ -56,7 +56,9 @@ def outlook(setting: Setting, home: HomeYear, steps: int, stored: int = 0) -> Ou
         Ahead(home.start + timedelta(hours=i), 60, home.load[i] / 1000, solar[i] / 1000)
         for i in range(steps)
     ]
-    view = View(home.start, 60, home.load[0], solar[0], True, stored, 0, 0, 5000, None, 0, 0, ())
+    view = View(
+        home.start, 60, home.load[0], solar[0], True, stored, 0, 0, 5000, 950, None, 0, 0, ()
+    )
     return Outlook(setting, view, ahead, [], [], Bank(), Worth(0.0, 3.0))
 
 
@@ -149,7 +151,7 @@ def test_missed_car_energy_is_counted_at_its_price() -> None:
     """A cut over the whole stay leaves the car short whatever is asked. The price counts it."""
     start = datetime(2026, 6, 1)
     ahead = [Ahead(start + timedelta(hours=i), 60, 0.2, 0.0, grid=(i >= 4)) for i in range(12)]
-    view = View(start, 60, 200, 0, False, 0, 0, 0, 5000, None, 0, 0, ())
+    view = View(start, 60, 200, 0, False, 0, 0, 0, 5000, 950, None, 0, 0, ())
     here = made("bihar-ds2", None, wear=4.0)
 
     def spent(need: float) -> float:
