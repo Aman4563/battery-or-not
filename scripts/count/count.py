@@ -97,6 +97,8 @@ def report(title, homes, months, dropped, groups):
                     has = True
             anywhere += has
         print(f"\n[{label}] homes: {len(chosen)}")
+        each = [month_ok(good, months, dropped) for good in chosen]
+        print("  homes usable in each month:", " ".join(f"{y}-{m:02d}:{sum(f[i] for f in each)}" for i, (y, m) in enumerate(months)))
         print("  longest run of usable months -> homes:", dict(sorted(runs.items())))
         for start in range(len(months) - 11):
             print(f"  12 usable months from {months[start][0]}-{months[start][1]:02d}: {windows[start]}")
@@ -121,6 +123,33 @@ def sha(path):
     return digest.hexdigest()
 
 
+def key_of(name):
+    """One home's name can be written in more than one way: with spaces, or as a decimal number."""
+    return re.sub(r"\.0+$", "", name.strip()).upper()
+
+
+def name_report(archive, per_file):
+    """How names are written and how far the tables share them. Shapes and counts, never a name."""
+    others = {}
+    for member in archive.namelist():
+        short = member.rsplit("/", 1)[-1]
+        if re.search(r"(smart_6hour_\d|monthly_consumption|survey_dates)\.csv$", short):
+            rows = rows_of(archive, member)
+            at = next(rows).index("household_ID")
+            others[short] = {r[at] for r in rows if len(r) > at}
+    tables = {**per_file, **others}
+    for label, names in sorted(tables.items()):
+        print(f"names in {label}: {len(names)}, shapes {Counter(shape(n) for n in names).most_common(6)}")
+    for label, group in (("as written", tables), ("normalised", {k: {key_of(n) for n in v} for k, v in tables.items()})):
+        print(f"shared names, {label}:")
+        fifteen = sorted(per_file)
+        for i, one in enumerate(fifteen):
+            for two in fifteen[i + 1 :] + sorted(others):
+                print(f"  {one} & {two}: {len(group[one] & group[two])}")
+        union = set().union(*(group[f] for f in fifteen))
+        print(f"  all 15-minute files together: {len(union)} homes")
+
+
 def rows_of(archive, member):
     with archive.open(member) as raw:
         yield from csv.reader(io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline=""))
@@ -135,11 +164,13 @@ def sri_lanka(path):
     ends = {}
     any_reading = bytearray(span // 24)
     date_cache, time_cache = {}, {}
+    per_file = {}
     for member in sorted(names):
         rows = rows_of(archive, member)
         head = next(rows)
         col = {name: i for i, name in enumerate(head)}
         h, d, t, v, o, s = (col[k] for k in ("household_ID", "date", "time", "importkwh(kwh)", "obis", "timestamp"))
+        named = per_file[member.rsplit("/", 1)[-1]] = set()
         shapes, obis, minutes, stats = Counter(), Counter(), Counter(), Counter()
         for row in rows:
             stats["rows"] += 1
@@ -174,9 +205,16 @@ def sri_lanka(path):
                 stats["rows without a value"] += 1
                 continue
             any_reading[day] = 1
-            home = ends.get(row[h])
+            named.add(row[h])
+            name = key_of(row[h])
+            home = ends.get(name)
             if home is None:
-                home = ends[row[h]] = [bytearray(span + 1) for _ in TOLERANCES]
+                home = ends[name] = [bytearray(span + 1) for _ in TOLERANCES]
+                home.append(bytearray((span + 1) * 4))
+            quarter = (day * 1440 + clock) // 15
+            if quarter < len(home[-1]):
+                stats["readings at a time already read for this home"] += home[-1][quarter]
+                home[-1][quarter] = 1
             off = min(minute, 60 - minute)
             if off <= TOLERANCES[0]:
                 hour = (day * 1440 + clock + 30) // 60
@@ -190,6 +228,7 @@ def sri_lanka(path):
         common = minutes.most_common(8)
         print("  most common minutes of the hour:", common, "distinct:", len(minutes))
 
+    name_report(archive, per_file)
     survey = {}
     for member in archive.namelist():
         if re.search(r"survey_data/wave_\d/.*(generation|ac_roster)[^/]*\.csv$", member):
@@ -199,6 +238,7 @@ def sri_lanka(path):
     marks = re.compile(r"^(generate_electicity_using_solar|had_solar|installed_a_solar|still_have_the_solar)")
     for name, (head, rows) in sorted(survey.items()):
         key = head.index("household_ID")
+        rows = [r[:key] + [key_of(r[key])] + r[key + 1 :] for r in rows]
         if "ac_roster" in name:
             with_ac.update(r[key] for r in rows)
             continue
@@ -208,7 +248,7 @@ def sri_lanka(path):
                 continue
             answers = Counter(r[i] for r in rows)
             print(f"survey {name} {column}: {answers.most_common(8)}")
-            solar.update(r[key] for r in rows if r[i].strip().lower() in {"yes", "1", "true"})
+            solar.update(r[key] for r in rows if r[i].strip().lower() in {"yes", "1", "1.0", "true"})
 
     metered = set(ends)
     print("\nhomes in the 15-minute files with a reading:", len(metered))
