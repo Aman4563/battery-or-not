@@ -88,12 +88,14 @@ def _homes(loads: Mapping[str, HomeLoad]) -> Iterator[str]:
         "Most in an hour, kWh",
         "Hours filled",
         "From at most, days",
-        "Hours counted as a cut",
         "Hours off, as recorded",
+        "Hours counted as a cut",
+        "Hours without a record, counted as on",
     )
-    yield "|---" * 8 + "|"
+    yield "|---" * 9 + "|"
     for name, home in loads.items():
         months, cuts = monthly(home), home.grid.count(False)
+        off = 60 * cuts - home.on_lost + home.off_ignored
         yield _row(
             name,
             f"{sum(months) / 1000:,.0f}",
@@ -101,8 +103,9 @@ def _homes(loads: Mapping[str, HomeLoad]) -> Iterator[str]:
             f"{max(home.load) / 1000:.1f}",
             f"{home.filled_share:.1%}",
             home.farthest_donor,
+            f"{off / 60:,.1f}",
             f"{cuts:,}",
-            f"{(60 * cuts - home.on_lost + home.off_ignored) / 60:,.1f}",
+            f"{home.assumed_on / 60:,.1f}",
         )
 
 

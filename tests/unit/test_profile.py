@@ -75,10 +75,12 @@ def test_the_tables_count_homes_by_city_and_group_under_both_versions_of_the_rul
 
 
 def test_only_usable_tuning_homes_are_described() -> None:
-    """Twelve hours count as a cut, with 700 of their 720 minutes off. Elsewhere 50 were off."""
+    """Twelve hours count as a cut, with 700 of their 720 minutes off. Elsewhere 50 were off, and 40
+    have no record.
+    """
     found = Screened(VERDICTS, {}, {"home-001": load(*[72] * 11, 144, cuts=12)})
     described = [line for line in profile(HOMES, found) if line.startswith("| home-")]
-    assert described == ["| home-001 | 936 | 72 to 144 | 0.2 | 1.0% | 3 | 12 | 12.5 |"]
+    assert described == ["| home-001 | 936 | 72 to 144 | 0.2 | 1.0% | 3 | 12.5 | 12 | 0.7 |"]
 
 
 def test_without_a_usable_tuning_home_the_tables_end_there() -> None:
