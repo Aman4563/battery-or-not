@@ -1,0 +1,30 @@
+name: Bound
+
+# On this branch only. It works on made-up homes and prints counts, and no amount.
+on:
+  push:
+    branches: ["runs/bound"]
+
+permissions:
+  contents: read
+
+jobs:
+  bound:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        run: ["month 2 3"]
+    env:
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run --locked python check/check_bound.py ${{ matrix.run }}
