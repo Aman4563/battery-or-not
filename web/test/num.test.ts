@@ -11,6 +11,24 @@ test("division goes down, as in Python, for both signs", () => {
   assert.equal(floor_div(MOST, 3), 3_002_399_751_580_330);
 });
 
+test("a quotient that ends close to a whole number is still cut and rounded exactly", () => {
+  // Pairs whose product comes near each limit in the code, and one more or less.
+  let seed = 7;
+  const next = (below: number): number => (seed = (seed * 48_271) % 2_147_483_647) % below;
+  for (let i = 0; i < 20_000; i += 1) {
+    const bottom = 1 + next(i % 2 ? 1000 : 60_000_000);
+    const limit = 2 ** (40 + (i % 13));
+    const whole = Math.floor(limit / bottom) - next(3);
+    for (const more of [-1, 0, 1]) {
+      const top = (whole * bottom + more) * (i % 3 ? 1 : -1);
+      const exact = (BigInt(top) - ((BigInt(top) % BigInt(bottom)) + BigInt(bottom)) % BigInt(bottom)) / BigInt(bottom);
+      assert.equal(BigInt(floor_div(top, bottom)), exact);
+      const half = BigInt(2 * Math.abs(top) + bottom) / BigInt(2 * bottom);
+      assert.equal(BigInt(rounded_of(top, 1, bottom)), top < 0 ? -half : half);
+    }
+  }
+});
+
 test("rounding is half away from zero", () => {
   assert.deepEqual(
     [4, 5, 14, 15, -5, -4].map((n) => rounded(n, 10)),

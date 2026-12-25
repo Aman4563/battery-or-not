@@ -29,6 +29,9 @@ export function naive(year: number, month: number, day: number, hour = 0, minute
   return Date.UTC(year, month - 1, day, hour, minute) / 60_000;
 }
 
+/** The day that was asked for last. Steps come day by day, and a calendar is slow to look up. */
+let last = { at: NaN, year: 0, month: 0, day: 0 };
+
 export function parts(at: number): {
   year: number;
   month: number;
@@ -36,18 +39,28 @@ export function parts(at: number): {
   hour: number;
   minute: number;
 } {
-  const date = new Date(at * 60_000);
+  const midnight = Math.floor(at / DAY) * DAY;
+  if (midnight !== last.at) {
+    const date = new Date(midnight * 60_000);
+    last = {
+      at: midnight,
+      year: date.getUTCFullYear(),
+      month: date.getUTCMonth() + 1,
+      day: date.getUTCDate(),
+    };
+  }
+  const minute = at - midnight;
   return {
-    year: date.getUTCFullYear(),
-    month: date.getUTCMonth() + 1,
-    day: date.getUTCDate(),
-    hour: date.getUTCHours(),
-    minute: date.getUTCMinutes(),
+    year: last.year,
+    month: last.month,
+    day: last.day,
+    hour: Math.floor(minute / 60),
+    minute: minute % 60,
   };
 }
 
 export function days_in(year: number, month: number): number {
-  return parts(naive(year, month + 1, 1) - DAY).day;
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
 export function date_of(year: number, month: number, day = 1): string {
@@ -113,7 +126,9 @@ export function day_bounds(tariff: Tariff): number[] {
  * A step that crosses a boundary is split by time, as if its energy were spread evenly.
  */
 export function read_meter(steps: Iterable<Step>, tariff: Tariff): Readings {
-  const ordered = [...steps].sort((a, b) => a.start - b.start);
+  const ordered = [...steps];
+  if (ordered.some((step, i) => i && step.start < ordered[i - 1]!.start))
+    ordered.sort((a, b) => a.start - b.start);
   if (!ordered.length) throw new Error("no steps");
   const first = parts(ordered[0]!.start);
   let at = naive(first.year, first.month, 1);
@@ -122,10 +137,11 @@ export function read_meter(steps: Iterable<Step>, tariff: Tariff): Readings {
   const imported = bounds.slice(1).map(() => 0);
   const exported = bounds.slice(1).map(() => 0);
   let peak = 0;
-  const made = ordered.flatMap((s) => (s.generated === null ? [] : [check(s.generated)]));
-  if (made.length && (made.length !== ordered.length || made.some((v) => v < 0)))
+  let made: number | null = ordered[0]!.generated === null ? null : 0;
+  if (ordered.some((s) => (s.generated === null) !== (made === null) || check(s.generated ?? 0) < 0))
     throw new Error("give what the solar plant made for every step, or for none");
   for (const step of ordered) {
+    if (made !== null) made = check(made + step.generated!);
     if (step.start !== at) throw new Error("a step is missing or comes twice");
     if (step.minutes <= 0 || check(step.imported) < 0 || check(step.exported) < 0)
       throw new Error("bad step");
@@ -137,15 +153,14 @@ export function read_meter(steps: Iterable<Step>, tariff: Tariff): Readings {
       const before = Math.max(bounds[part]! - begin, 0);
       const after = Math.min(bounds[part + 1]! - begin, step.minutes);
       if (after <= before) continue;
-      for (const [total, energy] of [
-        [imported, step.imported],
-        [exported, step.exported],
-      ] as const) {
-        // The difference of two running totals, so the pieces add up to the step.
-        const piece =
-          floor_of(energy, after, step.minutes) - floor_of(energy, before, step.minutes);
-        total[part] = check(total[part]! + piece);
-      }
+      const whole = before === 0 && after === step.minutes;
+      // The difference of two running totals, so the pieces add up to the step.
+      const piece = (energy: number): number =>
+        whole
+          ? energy
+          : floor_of(energy, after, step.minutes) - floor_of(energy, before, step.minutes);
+      imported[part] = check(imported[part]! + piece(step.imported));
+      exported[part] = check(exported[part]! + piece(step.exported));
     }
     peak = Math.max(peak, rounded_of(step.imported, 60, step.minutes));
   }
@@ -156,6 +171,6 @@ export function read_meter(steps: Iterable<Step>, tariff: Tariff): Readings {
     imported,
     exported,
     peak_w: peak,
-    generated: made.length ? sum(made) : null,
+    generated: made,
   });
 }

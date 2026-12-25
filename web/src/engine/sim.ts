@@ -86,8 +86,11 @@ export type Run = {
   missed_car_wh: number;
 };
 
-export const discharged_wh = (run: Run): number =>
-  sum(run.steps.map((s) => -Math.min(s.battery_wh, 0)));
+export function discharged_wh(run: Run): number {
+  let given = 0;
+  for (const step of run.steps) given = check(given - Math.min(step.battery_wh, 0));
+  return given;
+}
 
 /** What the meters saw. Each step is netted as a whole, so long steps hide some traffic. */
 export function meter_steps(run: Run): Step[] {
@@ -102,24 +105,27 @@ export function meter_steps(run: Run): Step[] {
 
 /** Readings by month. */
 export function months(run: Run, tariff: Tariff): Readings[] {
-  const by_month = new Map<string, Step[]>();
+  const by_month: Step[][] = [];
+  let month = 0;
   for (const step of meter_steps(run)) {
     const at = parts(step.start);
-    const key = `${at.year}-${at.month}`;
-    if (!by_month.has(key)) by_month.set(key, []);
-    by_month.get(key)!.push(step);
+    if (at.month !== month) by_month.push([]);
+    month = at.month;
+    by_month.at(-1)!.push(step);
   }
-  return [...by_month.values()].map((steps) => read_meter(steps, tariff));
+  return by_month.map((steps) => read_meter(steps, tariff));
 }
 
-function charge_most(battery: Battery, stored: number, minutes: number): number {
-  const room = floor_of(battery.capacity_wh - stored, 1000, battery.into);
-  return Math.min(floor_of(battery.power_w, minutes, 60), room);
-}
+/** What the battery can move in one step, whatever is in it. */
+const power_wh = (battery: Battery, minutes: number): number =>
+  floor_of(battery.power_w, minutes, 60);
 
-function discharge_most(battery: Battery, stored: number, minutes: number, keep = true): number {
+const charge_most = (battery: Battery, stored: number, power: number): number =>
+  Math.min(power, floor_of(battery.capacity_wh - stored, 1000, battery.into));
+
+function discharge_most(battery: Battery, stored: number, power: number, keep = true): number {
   const free = Math.max(stored - (keep ? battery.keep_wh : 0), 0);
-  return Math.min(floor_of(battery.power_w, minutes, 60), floor_of(free, battery.out_of, 1000));
+  return Math.min(power, floor_of(free, battery.out_of, 1000));
 }
 
 /** Energy in the battery once a step's charge or discharge is done. Losses round against it. */
@@ -146,6 +152,7 @@ export function simulate(
   let { stored = 0, taken = 0, sent = 0 } = start;
   const { minutes } = home;
   const car_most = floor_of(CAR_W, minutes, 60);
+  const power = power_wh(battery, minutes);
   const past: Past[] = [];
   const shown: Past[] = [];
   const levels = [stored];
@@ -183,8 +190,8 @@ export function simulate(
       must = clamp(need - car_most * (left - 1), 0, most);
       car = { need_wh: need, leaves: now + minutes * left, most_wh: most, must_wh: must };
     }
-    const fill = charge_most(battery, have, minutes);
-    let give = discharge_most(battery, have, minutes);
+    const fill = charge_most(battery, have, power);
+    let give = discharge_most(battery, have, power);
     const asked = controller.decide({
       now,
       minutes,
@@ -218,7 +225,7 @@ export function simulate(
     } else {
       // In a cut the house runs on its battery. Without one, the solar plant shuts down too.
       const short = load - (battery.capacity_wh ? solar : 0);
-      give = discharge_most(battery, have, minutes, false);
+      give = discharge_most(battery, have, power, false);
       moved = clamp(-short, -give, fill);
       unserved.push(Math.max(short + moved, 0));
       wasted.push(battery.capacity_wh ? Math.max(-short - moved, 0) : solar);
