@@ -8,16 +8,28 @@ permissions:
   contents: read
 
 jobs:
-  terms:
+  sri-lanka:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch the public archive of RECON-SL and check its sum
+      - run: python3 -B scripts/count/test_count.py
+      - name: Fetch the public archive of RECON-SL (CC BY 4.0) and check its sum
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/data.zip" https://zenodo.org/api/records/15023048/files/data.zip/content
           echo "dcdac5809b4da6b6362519d33112a5f9  $RUNNER_TEMP/data.zip" | md5sum -c -
-      - run: sudo apt-get install -y -q poppler-utils >/dev/null || true
-      - run: python3 scripts/count/terms.py "$RUNNER_TEMP/data.zip"
+      - run: python3 -I scripts/count/count.py sri-lanka "$RUNNER_TEMP/data.zip"
+
+  london:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the 2013 London file (CC BY 4.0)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/lcl.zip" https://data.4tu.nl/file/fbbe775b-48d8-469f-a39b-b64488bfd6fd/c0471ebc-e008-4ec4-9cff-4f12c69bafe6
+      - run: python3 -I scripts/count/count.py london "$RUNNER_TEMP/lcl.zip"
