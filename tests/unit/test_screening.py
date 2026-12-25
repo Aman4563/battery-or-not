@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from batteryornot.listing import City, Home, place
-from batteryornot.meters import READINGS, Refused
-from batteryornot.screening import tuning_rows
+from batteryornot.meters import DAYS, READINGS, Refused
+from batteryornot.screening import tuning_days, tuning_rows
 
 ROOT = Path(__file__).resolve().parents[2]
 HOMES = (
@@ -42,20 +42,54 @@ def test_a_meter_in_another_city_is_refused(tmp_path: Path) -> None:
         list(tuning_rows(file(tmp_path / "few.csv", a2="0.02"), HOMES))
 
 
-def from_meters(path: Path) -> set[str]:
-    """What a module takes from the reader. The reader as a whole counts as everything."""
+def test_only_the_days_of_tuning_homes_can_be_had(tmp_path: Path) -> None:
+    path = tmp_path / "days.csv"
+    lines = [",".join(DAYS), "t1,2020-04-01,0.0707", "a1,2020-04-01,2.5", "v1,2020-04-01,0.0707"]
+    path.write_text("\n".join([*lines, ""]))
+    [(home, day)] = tuning_days({path: "Mathura"}, HOMES)
+    assert (home.home, day.kwh) == ("home-003", 2.5)
+
+
+def taken(program: str, module: str) -> set[str]:
+    """What a program takes from one of our modules. The module as a whole counts as everything."""
     found = set()
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.ImportFrom) and node.module == "batteryornot.meters":
+    for node in ast.walk(ast.parse(program)):
+        if isinstance(node, ast.ImportFrom) and node.module in (module, f"batteryornot.{module}"):
             found |= {alias.name for alias in node.names}
         elif isinstance(node, ast.Import | ast.ImportFrom) and any(
-            alias.name.removeprefix("batteryornot.") == "meters" for alias in node.names
+            alias.name.removeprefix("batteryornot.") == module for alias in node.names
         ):
             found.add("*")
     return found
 
 
+SAFE = {
+    "meters": {"READINGS", "DAYS", "Refused", "Names", "names"},
+    "screening": {"tuning_rows", "tuning_days"},
+}
+"""What any program may take. None of it shows a reading of a home that is kept apart."""
+
+
 def test_only_the_screening_opens_the_readings() -> None:
     """Whoever reads the files directly could show a home that is kept apart."""
-    paths = [*(ROOT / "src").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")]
-    assert {p.name for p in paths if from_meters(p) & {"read", "rows", "*"}} == {"screening.py"}
+    programs = {*(ROOT / "src").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")}
+    for path in programs - {ROOT / "src" / "batteryornot" / "screening.py"}:
+        program = path.read_text(encoding="utf-8")
+        for module, safe in SAFE.items():
+            assert taken(program, module) <= safe, path
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "from batteryornot.meters import rows",
+        "from batteryornot.meters import _lines as harmless",
+        "from batteryornot.meters import *",
+        "from batteryornot import meters",
+        "import batteryornot.meters as m",
+        "from .meters import days",
+        "def later():\n    from batteryornot.screening import rows",
+    ],
+)
+def test_a_program_that_opens_the_readings_is_seen(program: str) -> None:
+    assert any(taken(program, module) - safe for module, safe in SAFE.items())

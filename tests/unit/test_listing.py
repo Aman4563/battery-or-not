@@ -15,11 +15,11 @@ from batteryornot.listing import (
     File,
     Home,
     checked,
+    holding,
     homes,
     listed,
     place,
     sources,
-    with_readings,
 )
 from batteryornot.meters import DAYS, READINGS, Refused
 from batteryornot.real_homes import groups
@@ -118,7 +118,9 @@ def test_files_that_match_the_lock_are_taken(folder: Path) -> None:
 
 
 def test_files_with_a_sum_for_each_day_hold_no_readings(folder: Path) -> None:
-    assert with_readings(folder) == {folder / "a.csv": "Mathura", folder / "c.csv": "Bareilly"}
+    readings = {folder / "a.csv": "Mathura", folder / "c.csv": "Bareilly"}
+    assert holding("readings", folder) == readings
+    assert holding("days", folder) == {folder / "b.csv": "Mathura"}
 
 
 def test_a_changed_a_missing_and_an_unknown_file_are_refused(folder: Path) -> None:
@@ -134,7 +136,7 @@ def test_a_changed_a_missing_and_an_unknown_file_are_refused(folder: Path) -> No
             checked(folder)
     (folder / "a.csv").unlink()
     with pytest.raises(Refused, match=r"a\.csv is missing"):
-        with_readings(folder)
+        holding("readings", folder)
 
 
 def test_the_list_can_be_made_again_from_the_files(

@@ -1,12 +1,12 @@
 """Reading the meters' files. Every file here is made by hand."""
 
 import tracemalloc
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
-from batteryornot.meters import DAYS, READINGS, names, read
+from batteryornot.meters import DAYS, READINGS, Day, days, names, read
 from batteryornot.real_homes import INDIA, Reading
 
 HEADER = ",".join(READINGS)
@@ -77,8 +77,11 @@ def test_a_name_that_was_cut_off_makes_no_new_meter(tmp_path: Path) -> None:
     ids=["renamed", "one more", "one less", "another order", "a mark in front", "empty"],
 )
 def test_a_changed_header_is_refused(tmp_path: Path, header: str) -> None:
+    path = file(tmp_path, f"{ROW},m1", header=header)
     with pytest.raises(ValueError, match="header"):
-        names(file(tmp_path, f"{ROW},m1", header=header))
+        names(path)
+    with pytest.raises(ValueError, match="header"):
+        readings(path)
 
 
 def test_a_file_without_a_header_is_refused_without_showing_its_first_row(tmp_path: Path) -> None:
@@ -157,6 +160,7 @@ BROKEN = {
     "no time": ",0.777,241.11,0.33,49.99,m7",
     "another time format": "01/05/2020 00:00:00,0.777,241.11,0.33,49.99,m7",
     "a time zone": "20200501T0000+00:00,0.777,241.11,0.33,49.99,m7",
+    "a day without a time": "2020-05-01,0.777,241.11,0.33,49.99,m7",
     "no such day": "2020-02-30 00:00:00,0.777,241.11,0.33,49.99,m7",
     "header again": HEADER,
 }
@@ -198,6 +202,22 @@ def test_the_time_is_turned_into_indian_time(tmp_path: Path) -> None:
 def test_the_daily_files_hold_no_readings(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="header"):
         readings(file(tmp_path, "m1,2020-05-01,3.2", header=",".join(DAYS)))
+
+
+def test_a_daily_file_is_read_as_strictly(tmp_path: Path) -> None:
+    header = ",".join(DAYS)
+    path = file(tmp_path, "m1,2020-05-01,3.2", "m1,2020-05-02,", header=header)
+    assert list(days(path)) == [
+        Day("m1", date(2020, 5, 1), 3.2),
+        Day("m1", date(2020, 5, 2), None),
+    ]
+    for broken in ("m7,2020-05-01", ",2020-05-01,0.777", "m7,01/05/2020,0.777", header):
+        with pytest.raises(ValueError, match=r"^made-up\.csv, line 2: ") as caught:
+            list(days(file(tmp_path, broken, header=header)))
+        assert "m7" not in str(caught.value)
+        assert "0.777" not in str(caught.value)
+    with pytest.raises(ValueError, match="header"):
+        list(days(file(tmp_path, f"{ROW},m1")))
 
 
 def most_memory(path: Path) -> int:

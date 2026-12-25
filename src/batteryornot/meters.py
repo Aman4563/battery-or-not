@@ -5,7 +5,7 @@ A row may belong to a home that is kept apart until the end, so no message here 
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from math import isfinite
 from pathlib import Path
 from typing import NamedTuple
@@ -75,6 +75,21 @@ def names(path: Path) -> Names:
     return Names(frozenset(found), left_out)
 
 
+def _whole(path: Path, columns: tuple[str, ...]) -> Iterator[tuple[int, list[str]]]:
+    """The number of each line and its fields. A row that can't be placed stops the reading, because
+    leaving it out in silence would hide a fault in the file or in this code.
+    """
+    lines = _lines(path)
+    first = next(lines, None)
+    if not first or tuple(first) != columns:
+        raise Refused(f"{path.name}: this header isn't known")
+    at = columns.index("meter")
+    for number, fields in enumerate(lines, 2):
+        if not fields or len(fields) != len(columns) or fields[at] in ("", "meter"):
+            raise Refused(f"{path.name}, line {number}: this row isn't whole")
+        yield number, fields
+
+
 class Row(NamedTuple):
     """One row with readings, as it stands in the file. None where there is no number."""
 
@@ -107,21 +122,30 @@ def _time(text: str) -> datetime | None:
 def rows(path: Path) -> Iterator[Row]:
     """The rows of a file with readings, in the file's order. Nothing is mended or left out.
 
-    A value that isn't a number is no value. A row that can't be placed stops the reading, because
-    leaving it out in silence would hide a fault in the file or in this code.
+    A value that isn't a number is no value.
     """
-    lines = _lines(path)
-    first = next(lines, None)
-    if not first or tuple(first) != READINGS:
-        raise Refused(f"{path.name}: this header isn't known")
-    for number, fields in enumerate(lines, 2):
-        if not fields or len(fields) != len(READINGS) or fields[-1] in ("", "meter"):
-            raise Refused(f"{path.name}, line {number}: this row isn't whole")
-        time, *values, meter = fields
+    for number, (time, *values, meter) in _whole(path, READINGS):
         at = _time(time)
         if at is None:
             raise Refused(f"{path.name}, line {number}: this time can't be read")
         yield Row(meter, at, *map(_number, values))
+
+
+class Day(NamedTuple):
+    """One row of a file with a sum for every day."""
+
+    meter: str
+    day: date
+    kwh: float | None
+
+
+def days(path: Path) -> Iterator[Day]:
+    """The rows of a file with a sum for every day, read as strictly as the others."""
+    for number, (meter, day, kwh) in _whole(path, DAYS):
+        at = _time(f"{day} 00:00:00")
+        if at is None:
+            raise Refused(f"{path.name}, line {number}: this day can't be read")
+        yield Day(meter, at.date(), _number(kwh))
 
 
 def read(path: Path, zone: timezone | None = FILE_TIME) -> Iterator[tuple[str, Reading]]:

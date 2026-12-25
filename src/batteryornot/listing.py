@@ -74,9 +74,9 @@ def checked(folder: Path) -> dict[Path, City]:
     return {folder / name: file.city for name, file in known.items()}
 
 
-def with_readings(folder: Path) -> dict[Path, City]:
-    """The checked files that hold readings, without those that hold a sum for every day."""
-    hold = {file.name for file in sources().files if file.holds == "readings"}
+def holding(what: Literal["readings", "days"], folder: Path) -> dict[Path, City]:
+    """The checked files with a row for every three minutes, or those with a sum for every day."""
+    hold = {file.name for file in sources().files if file.holds == what}
     return {path: city for path, city in checked(folder).items() if path.name in hold}
 
 

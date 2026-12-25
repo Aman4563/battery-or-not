@@ -40,7 +40,53 @@ from what CEEW says about its meters. **This table was written before any readin
 
 If the three lines about the time don't agree, it stays open and no home is screened.
 
-**How a row is read.** The code is [`meters.py`](../src/batteryornot/meters.py). A value that isn't a number
+### What was found
+
+This is from 25 December 2026 and from the 50 tuning homes only.
+[`check_meaning.py`](../scripts/check_meaning.py) prints the numbers from the files. The table above stands
+as it was written.
+
+| To find out | What was found | Met as written? |
+|---|---|---|
+| Time | The middle value of the homes was lowest at 21:00 and highest at 21:18 in Bareilly, and at 20:51 and 21:21 in Mathura | **No.** It is up to 13 minutes late, and 6 were allowed |
+| Time, in every file | The least use is between 1:00 and 5:00 in five files. In Bareilly in 2021 it is at 16:00, with 209 W against 212 W at night | **No,** not in every file |
+| Time, at the new year | Three minutes apart in every home that has rows on both sides | **It shows nothing.** Each file is cut at its own midnight, so it would look the same if two files were in different times. The line was badly chosen |
+| `t_kWh` | It falls 3.8 million times and rises 3.6 million times. In all it is 0.88 of volts × amps × 3 minutes | **Yes.** It is the use of three minutes, in kWh |
+| No supply | 967,268 of 12.5 million rows have zero volts, and 99.5% of these have no use | **Yes.** The others count as faulty by the rules below |
+
+**So it stays open which time the files are in, and no home has been screened.**
+
+### Looked at afterwards
+
+This was not written down before, so it weighs less. It is about the same 50 homes.
+
+**Which time zone.** Nothing was found that fits UTC. On 5 April 2020 the largest rise of the frequency
+within 18 minutes starts between 19:54 and 21:24 in 38 of 39 homes. In UTC that would be near 15:19. In the
+other home it is the second largest. This is one evening, in the two files from 2020. The other years hang on
+it through the grid: its average day in the 18 days before and after each new year fits best when it is
+moved by 6 minutes at most, and it doesn't fit at all when moved by five and a half hours. So everything
+points to Indian time.
+
+**How right the stamps are.** Not very, which matters for prices that change by the hour. On that evening
+they were between 55 minutes early and 35 minutes late, and in the middle 8 minutes late. The error isn't
+constant either: measured month by month against the home with the most rows, the distance changes by more
+than 15 minutes in 14 of 44 homes. In February 2021 the stamps of two homes are 2 hours and 51 minutes apart,
+so at least one of them is more than an hour off. The cause isn't known. How far a stamp is from the true
+time is known for that one evening only, and not at all for the homes that are kept apart. Nothing is
+corrected.
+
+**Missing days.** 14 and 15 May and 14, 15, 16 and 19 September 2020 are missing in all 50 homes. In Mathura
+nothing comes after 20 February 2021, so its year isn't there in full, other than written above. By the
+[rule for gaps](#when-a-home-is-usable) none of these 50 homes can be usable, whichever time the files are
+in. The days aren't lost in the reading: the source's own daily files lack the same ones, and have the same
+sums for all 26,101 days that are there.
+
+**What stays unknown.** Whether a stamp is the start or the end of its three minutes. The source counts the
+row of 00:00 to the day that begins then, and so does the reader.
+
+### How the rows are read
+
+The code is [`meters.py`](../src/batteryornot/meters.py). A value that isn't a number
 is no value. Rows that came twice, overlap or disagree are all handed on, and the rules below decide what
 they are worth. A row that can't be placed stops the reading: one with too few or too many fields, or with
 a time that can't be read. So does a last row that is cut off. The message names the file and the line, and
@@ -160,3 +206,6 @@ the same weather.
 - **25 December 2026.** The files are there, as a copy. The list of homes was made and committed before any
   reading was opened. After that, and still before any reading was opened, it was written down how the
   time and the meaning of the columns will be found out. No rule changed.
+- **25 December 2026, later.** The readings of the tuning homes were opened, and of no others. What was found
+  about the time and the columns stands below what had been written before. The time stays open. No rule
+  changed, and no home has been screened.

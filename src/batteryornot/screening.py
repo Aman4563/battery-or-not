@@ -8,7 +8,7 @@ from functools import cache
 from pathlib import Path
 
 from batteryornot.listing import City, Group, Home, place
-from batteryornot.meters import Refused, Row, rows
+from batteryornot.meters import Day, Refused, Row, days, rows
 
 OPEN: frozenset[Group] = frozenset({"tuning"})
 """The only homes whose readings may be looked at."""
@@ -42,3 +42,13 @@ def tuning_rows(
         for row in rows(path):
             if (home := find(row.meter)).group in OPEN:
                 yield path, home, row
+
+
+def tuning_days(files: Mapping[Path, City], homes: Iterable[Home]) -> Iterator[tuple[Home, Day]]:
+    """The source's own daily sums of the tuning homes, to check the reading of the rows against."""
+    listed = tuple(homes)
+    for path, city in files.items():
+        find = _finder(listed, path, city)
+        for day in days(path):
+            if (home := find(day.meter)).group in OPEN:
+                yield home, day
